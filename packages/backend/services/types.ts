@@ -263,6 +263,36 @@ export type Database = {
           },
         ];
       };
+      user_reads: {
+        Row: {
+          book_id: string;
+          user_id: string;
+        };
+        Insert: {
+          book_id: string;
+          user_id?: string;
+        };
+        Update: {
+          book_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_reads_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "books";
+            referencedColumns: ["book_id"];
+          },
+          {
+            foreignKeyName: "user_reads_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["uid"];
+          },
+        ];
+      };
       user_preferences: {
         Row: {
           genre_id: string;

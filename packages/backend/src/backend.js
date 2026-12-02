@@ -6,6 +6,7 @@ import genreService from "../services/genres-service.ts";
 import listingService from "../services/listings-service.ts";
 import loanService from "../services/loans-service.ts";
 import reviewService from "../services/reviews-service.ts";
+import readService from "../services/reads-service.ts";
 import { signup, login } from "../services/signuplogin-service.ts";
 import {
   attachAuthContext,
@@ -295,6 +296,76 @@ app.delete("/users/:uid/preferences", requireAuth, async (req, res) => {
 
   if (data === undefined) {
     res.status(500).send("Database failure (deleting user preferences).");
+    return;
+  }
+
+  res.status(200).json(data);
+});
+
+app.get("/users/:uid/reads", requireAuth, async (req, res) => {
+
+  const data = await readService.getUserReads(req.db_client, req.params.uid);
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (getting current reads).");
+    return;
+  }
+
+  res.status(200).json(data);
+});
+
+app.post("/users/:uid/reads", requireAuth, async (req, res) => {
+  if (req.params.uid !== req.user.id) {
+    res.status(403).send("You can only update your own current reads.");
+    return;
+  }
+
+  if (
+    typeof req.body.book_id !== "string" ||
+    Object.keys(req.body).some((key) => key !== "book_id")
+  ) {
+    res.status(400).send("Bad request. 'book_id' is required.");
+    return;
+  }
+
+  const data = await readService.addUserRead(
+    req.db_client,
+    req.params.uid,
+    req.body.book_id,
+  );
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (adding current read).");
+    return;
+  }
+
+  if (data.length === 0) {
+    res.status(409).send("This book is already in your current reads.");
+    return;
+  }
+
+  res.status(200).json(data);
+});
+
+app.delete("/users/:uid/reads/:book_id", requireAuth, async (req, res) => {
+  if (req.params.uid !== req.user.id) {
+    res.status(403).send("You can only update your own current reads.");
+    return;
+  }
+
+  const data = await readService.deleteUserRead(
+    req.db_client,
+    req.params.uid,
+    req.params.book_id,
+  );
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (removing current read).");
+    return;
+  }
+
+  if (data.length === 0) {
+    res.status(404).send("Current read not found.");
     return;
   }
 
