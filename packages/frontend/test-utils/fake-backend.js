@@ -41,6 +41,7 @@ function readHeader(headers, name) {
 export function installFakeBackend({
   genres = [],
   books = [],
+  bookGenres = [],
   listings = [],
   user = { id: "user-1", email: "student@calpoly.edu" },
   password = "correct-password",
@@ -48,7 +49,7 @@ export function installFakeBackend({
   const db = {
     genres: [...genres],
     books: [...books],
-    bookGenres: [],
+    bookGenres: [...bookGenres],
     listings: [...listings],
   };
   // Lets a test force a route to fail, e.g. failures["POST /listings"] = ...
@@ -122,17 +123,32 @@ export function installFakeBackend({
     }
 
     if (method === "GET" && path === "/listings") {
-      // Same shape as listingService.getListings: each listing with books(*).
+      // Same shape as listingService.getListings: each listing with its book
+      // and the book's genre relationships.
       // Like the real route, an empty result is a 404.
       if (db.listings.length === 0) {
         return textResponse(404, "Listing not found.");
       }
       return jsonResponse(
         200,
-        db.listings.map((listing) => ({
-          ...listing,
-          books: db.books.find((b) => b.book_id === listing.book_id) ?? null,
-        })),
+        db.listings.map((listing) => {
+          const book = db.books.find(
+            (item) => item.book_id === listing.book_id,
+          );
+          const book_genres = db.bookGenres
+            .filter((item) => item.book_id === listing.book_id)
+            .map((item) => ({
+              ...item,
+              genres: db.genres.find(
+                (genre) => genre.genre_id === item.genre_id,
+              ),
+            }));
+
+          return {
+            ...listing,
+            books: book ? { ...book, book_genres } : null,
+          };
+        }),
       );
     }
 

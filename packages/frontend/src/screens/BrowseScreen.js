@@ -12,8 +12,6 @@ import {
 } from "react-native";
 
 import { BookCard } from "../components/BookCard";
-import { BottomNav } from "../components/BottomNav";
-import { mockListings } from "../data/mockListings";
 import { getListings } from "../services/listings-client";
 import { toBookCardModel } from "../adapters/listing-adapter";
 import { colors } from "../theme";
@@ -52,11 +50,13 @@ export function BrowseScreen() {
     fetchListings();
   }, []);
 
-  const filteredBooks = listings.filter((book) =>
-    `${book.title} ${book.author}`
-      .toLowerCase()
-      .includes(query.toLowerCase().trim()),
-  );
+  const filteredBooks = listings.filter((book) => {
+    const searchableText = [book.title, book.author, ...(book.genreNames ?? [])]
+      .join(" ")
+      .toLowerCase();
+
+    return searchableText.includes(query.toLowerCase().trim());
+  });
   return (
     <SafeAreaView className="flex-1 bg-paper" style={androidStatusBarPadding}>
       <View className="flex-1 bg-canvas">

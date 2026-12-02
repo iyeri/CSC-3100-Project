@@ -30,6 +30,14 @@ const BOOKS = [
   { book_id: "book-1", title: "The Hobbit", author: "J.R.R. Tolkien" },
   { book_id: "book-2", title: "Dune", author: "Frank Herbert" },
 ];
+const GENRES = [
+  { genre_id: "genre-fantasy", name: "Fantasy" },
+  { genre_id: "genre-scifi", name: "Science fiction" },
+];
+const BOOK_GENRES = [
+  { book_id: "book-1", genre_id: "genre-fantasy" },
+  { book_id: "book-2", genre_id: "genre-scifi" },
+];
 const LISTINGS = [
   {
     listing_id: "listing-1",
@@ -62,7 +70,12 @@ afterEach(() => {
 
 describe("UI test 1: a user opens a book posting to see its details", () => {
   beforeEach(async () => {
-    installFakeBackend({ books: BOOKS, listings: LISTINGS });
+    installFakeBackend({
+      books: BOOKS,
+      genres: GENRES,
+      bookGenres: BOOK_GENRES,
+      listings: LISTINGS,
+    });
     // Start signed in, so App skips the login screen.
     await fakeSecureStore.setItemAsync(
       "ourlibrary.accessToken",
@@ -111,7 +124,12 @@ describe("UI test 1: a user opens a book posting to see its details", () => {
 
 describe("UI test 2: a user searches for a book and sees results", () => {
   beforeEach(() => {
-    installFakeBackend({ books: BOOKS, listings: LISTINGS });
+    installFakeBackend({
+      books: BOOKS,
+      genres: GENRES,
+      bookGenres: BOOK_GENRES,
+      listings: LISTINGS,
+    });
   });
 
   async function searchFor(text) {

@@ -9,57 +9,46 @@ import {
   View,
 } from "react-native";
 
-import CategoryChips from "../components/CategoryChips";
+import { fetchGenres, fetchListings } from "../api/listings";
 import { BookCard } from "../components/BookCard";
+import CategoryChips from "../components/CategoryChips";
 import TopBar from "../components/TopBar";
-import { fetchListings } from "../api/listings";
-import { LISTING_GENRES } from "../data/genres";
 import { colors } from "../theme";
 
-// Discover / home listings screen — matches screen 01 ("Discover") from the
-// OurLibrary Figma mock. Rendered as the "Home" tab from App.js; the shared
-// BottomNav is rendered by App, so this screen does not render its own.
-//
-// Postings come from GET /listings on the backend. Tapping a genre chip
-// filters the grid to that genre; "For you" shows every posting.
-
-// Keep in sync with px-20 on the list and the 2-up grid gutter.
 const PAGE_PADDING = 20;
 const GRID_GAP = 16;
-
-const ALL = "__all__";
-const CHIPS = [
-  { id: ALL, label: "For you" },
-  ...LISTING_GENRES.map((genre) => ({ id: genre, label: genre })),
-];
-
-// DB genres are free text, so compare without case or surrounding spaces.
-const sameGenre = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default function ListingsScreen({ onOpenListing }) {
   const { width } = useWindowDimensions();
   const bookWidth = (width - PAGE_PADDING * 2 - GRID_GAP) / 2;
 
+  const [categories, setCategories] = useState([]);
   const [listings, setListings] = useState([]);
-  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [selectedGenreIds, setSelectedGenreIds] = useState([]);
+  const [status, setStatus] = useState("loading");
   const [errorMessage, setErrorMessage] = useState("");
-  const [genre, setGenre] = useState(ALL);
-  // Incrementing this re-runs the fetch (used by the Retry button).
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
 
-    fetchListings()
-      .then((data) => {
-        if (cancelled) return;
-        setListings(data);
+    Promise.all([fetchListings(), fetchGenres()])
+      .then(([listingData, genreData]) => {
+        if (cancelled) {
+          return;
+        }
+
+        setListings(listingData);
+        setCategories(genreData);
         setStatus("ready");
       })
-      .catch((err) => {
-        if (cancelled) return;
-        setErrorMessage(err.message);
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+
+        setErrorMessage(error.message);
         setStatus("error");
       });
 
@@ -68,22 +57,25 @@ export default function ListingsScreen({ onOpenListing }) {
     };
   }, [attempt]);
 
-  const visible = useMemo(
-    () =>
-      genre === ALL
-        ? listings
-        : listings.filter((listing) => sameGenre(listing.genre, genre)),
-    [listings, genre],
-  );
+  const visibleListings = useMemo(() => {
+    if (selectedGenreIds.length === 0) {
+      return listings;
+    }
+
+    return listings.filter((listing) =>
+      selectedGenreIds.some((genreId) => listing.genreIds.includes(genreId)),
+    );
+  }, [listings, selectedGenreIds]);
 
   return (
     <SafeAreaView className="flex-1 bg-off-white">
       <View className="flex-1">
         <TopBar />
         <CategoryChips
-          categories={CHIPS}
-          activeId={genre}
-          onChange={setGenre}
+          categories={categories}
+          selectedGenreIds={selectedGenreIds}
+          onChange={setSelectedGenreIds}
+          includeAll
         />
 
         {status === "loading" ? (
@@ -100,7 +92,8 @@ export default function ListingsScreen({ onOpenListing }) {
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setAttempt((n) => n + 1)}
+              accessibilityLabel="Retry loading listings"
+              onPress={() => setAttempt((value) => value + 1)}
               className="mt-md px-xl py-10 rounded-pill bg-dark-green active:opacity-85"
             >
               <Text className="font-sans-bold text-14 text-white">Retry</Text>
@@ -108,7 +101,7 @@ export default function ListingsScreen({ onOpenListing }) {
           </View>
         ) : (
           <FlatList
-            data={visible}
+            data={visibleListings}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <BookCard
@@ -124,7 +117,7 @@ export default function ListingsScreen({ onOpenListing }) {
             ListHeaderComponent={
               <View className="flex-row items-baseline justify-between mb-md">
                 <Text className="font-serif text-22 text-text-primary">
-                  {genre === ALL ? "Fresh finds" : genre}
+                  Fresh finds
                 </Text>
                 <Text className="text-12 text-text-muted">Reserve today</Text>
               </View>
@@ -135,9 +128,7 @@ export default function ListingsScreen({ onOpenListing }) {
                   No listings yet
                 </Text>
                 <Text className="font-sans text-13 text-text-muted text-center">
-                  {genre === ALL
-                    ? "Check back once someone posts a book."
-                    : `Nobody has posted a ${genre.toLowerCase()} book yet.`}
+                  Check back once someone posts a book in this genre.
                 </Text>
               </View>
             }

@@ -21,7 +21,9 @@ async function getListings(
   lender?: Tables<"listings">["lender_id"],
   date?: NonNullable<Tables<"listings">["date_posted"]>,
 ) {
-  let query = supabase.from("listings").select("*, books(*)");
+  let query = supabase
+    .from("listings")
+    .select("*, books(*, book_genres(genres(genre_id, name)))");
 
   if (listing_id !== undefined) {
     query.eq("listing_id", listing_id);

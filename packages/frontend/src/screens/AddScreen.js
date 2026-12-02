@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -10,7 +10,8 @@ import {
   TextInput,
 } from "react-native";
 
-import { addBookListing } from "../services/add-client";
+import CategoryChips from "../components/CategoryChips";
+import { addBookListing, getGenres } from "../services/add-client";
 import { colors } from "../theme";
 
 const androidStatusBarPadding = {
@@ -23,12 +24,52 @@ const INPUT_CLASS = "flex-1 min-w-0 text-ink text-13 py-12";
 export function AddScreen({ onAddListing }) {
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
-  const [genre, setGenre] = useState("");
+  const [genres, setGenres] = useState([]);
+  const [selectedGenreIds, setSelectedGenreIds] = useState([]);
+  const [genreLoading, setGenreLoading] = useState(true);
+  const [genreError, setGenreError] = useState(null);
   const [condition, setCondition] = useState("");
   const [status, setStatus] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [submitMessage, setSubmitMessage] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchGenres() {
+      try {
+        setGenreError(null);
+        const data = await getGenres();
+
+        if (!cancelled) {
+          setGenres(data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setGenreError(error.message || "Unable to load genres.");
+        }
+      } finally {
+        if (!cancelled) {
+          setGenreLoading(false);
+        }
+      }
+    }
+
+    fetchGenres();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedGenreNames = useMemo(
+    () =>
+      genres
+        .filter((genre) => selectedGenreIds.includes(genre.genre_id))
+        .map((genre) => genre.name),
+    [genres, selectedGenreIds],
+  );
 
   const handleAdd = async () => {
     if (isSubmitting) {
@@ -43,7 +84,7 @@ export function AddScreen({ onAddListing }) {
       const listing = await addBookListing({
         title,
         author,
-        genre,
+        genreIds: selectedGenreIds,
         status,
         condition,
       });
@@ -51,7 +92,7 @@ export function AddScreen({ onAddListing }) {
       await onAddListing?.(listing);
       setTitle("");
       setAuthor("");
-      setGenre("");
+      setSelectedGenreIds([]);
       setStatus("");
       setCondition("");
       setSubmitMessage("Your listing was added.");
@@ -105,15 +146,26 @@ export function AddScreen({ onAddListing }) {
                   className={INPUT_CLASS}
                 />
               </View>
-              <View className={INPUT_ROW_CLASS}>
-                <Text>GENRE</Text>
-                <TextInput
-                  value={genre}
-                  onChangeText={setGenre}
-                  placeholder="ex. Fiction, Mystery, Sci-Fi"
-                  placeholderTextColor={colors.muted}
-                  className={INPUT_CLASS}
-                />
+              <View className="mt-12">
+                <Text>GENRES</Text>
+                <Text className="text-muted text-12 mt-4">
+                  Select one or more categories.
+                </Text>
+                {genreLoading ? (
+                  <Text className="text-muted text-12 mt-8">
+                    Loading genres...
+                  </Text>
+                ) : (
+                  <CategoryChips
+                    categories={genres}
+                    selectedGenreIds={selectedGenreIds}
+                    onChange={setSelectedGenreIds}
+                    multiple
+                  />
+                )}
+                {genreError ? (
+                  <Text className="text-coral text-12 mt-8">{genreError}</Text>
+                ) : null}
               </View>
               <View className={INPUT_ROW_CLASS}>
                 <Text>STATUS</Text>
@@ -139,7 +191,13 @@ export function AddScreen({ onAddListing }) {
               <View>
                 <Text>Your Listing</Text>
                 <Text>
-                  {[title, author, genre, status, condition]
+                  {[
+                    title,
+                    author,
+                    selectedGenreNames.join(", "),
+                    status,
+                    condition,
+                  ]
                     .map((value) => value.trim())
                     .filter(Boolean)
                     .join("\n")}
