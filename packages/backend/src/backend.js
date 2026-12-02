@@ -257,7 +257,10 @@ app.get("/users/:uid/loans", requireAuth, async (req, res) => {
 });
 
 app.get("/users/:uid/preferences", requireAuth, async (req, res) => {
-  genres = await userService.getUserPreferences(req.db_client, req.params.uid);
+  const genres = await userService.getUserPreferences(
+    req.db_client,
+    req.params.uid,
+  );
 
   if (genres === undefined) {
     res.status(500).send("Database failure (getting user preferences).");
