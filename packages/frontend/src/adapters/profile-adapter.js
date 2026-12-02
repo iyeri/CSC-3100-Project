@@ -1,4 +1,6 @@
 // profile-adapter.js
+import { coverThemes } from "../data/coverThemes";
+
 export function toProfileModel(userData, books, reviews, interests = []) {
   if (!userData) {
     return null;
@@ -31,5 +33,20 @@ export function toProfileModel(userData, books, reviews, interests = []) {
       { label: "reviews", value: String(reviews.length) },
       { label: "rating", value: averageRating },
     ],
+  };
+}
+
+export function toCurrentReadModel(read, index) {
+  const book = Array.isArray(read.books) ? read.books[0] : read.books;
+  const title = book?.title ?? "Untitled";
+  const theme = coverThemes[index % coverThemes.length];
+
+  return {
+    id: read.book_id,
+    bookId: read.book_id,
+    title,
+    author: book?.author ?? "Unknown author",
+    mark: title.charAt(0).toUpperCase(),
+    ...theme,
   };
 }
