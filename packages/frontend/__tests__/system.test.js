@@ -57,7 +57,7 @@ describe("System test 1: a user creates a new book posting", () => {
     const created = await addBookListing({
       title: "The Hobbit",
       author: "J.R.R. Tolkien",
-      genre: "Fantasy",
+      genreIds: ["genre-fantasy"],
       status: "Available",
       condition: "Good",
     });
@@ -65,7 +65,6 @@ describe("System test 1: a user creates a new book posting", () => {
     // The service made the backend calls in order, all signed in.
     expect(backend.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
       "POST /auth/login",
-      "GET /genres",
       "POST /books",
       `POST /books/${created.book_id}/genres`,
       "POST /listings",
@@ -114,18 +113,17 @@ describe("System test 1: a user creates a new book posting", () => {
 
     await render(<AddScreen />);
     await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Beloved"),
+      screen.getByPlaceholderText("e.g. Beloved"),
       "Dune",
     );
     await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Toni Morrison "),
+      screen.getByPlaceholderText("e.g. Toni Morrison"),
       "Frank Herbert",
     );
-    await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Available, Current Read, Lent"),
-      "Available",
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Select Fantasy" }),
     );
-    await fireEvent.press(screen.getByText("Submit Book"));
+    await fireEvent.press(screen.getByText("Add to the library"));
 
     expect(
       await screen.findByText("Database failure (adding listing)."),
@@ -136,15 +134,15 @@ describe("System test 1: a user creates a new book posting", () => {
     await expect(getListings()).rejects.toMatchObject({ status: 404 });
   });
 
-  test("an unknown genre is rejected before anything is saved", async () => {
+  test("a missing genre selection is rejected before anything is saved", async () => {
     await expect(
       addBookListing({
         title: "Dune",
         author: "Frank Herbert",
-        genre: "Space Opera",
+        genreIds: [],
         status: "Available",
       }),
-    ).rejects.toThrow("Unknown genre: Space Opera.");
+    ).rejects.toThrow("Select at least one genre.");
 
     expect(backend.db.books).toHaveLength(0);
     expect(backend.db.listings).toHaveLength(0);

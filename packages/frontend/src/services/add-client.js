@@ -10,17 +10,6 @@ function requireText(value, fieldName) {
   return text;
 }
 
-function parseGenreNames(value) {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((genre) => genre.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
 export function getGenres() {
   return apiRequest("/genres", { method: "GET" });
 }
@@ -71,37 +60,19 @@ export function addListing({ bookId, availability, condition }) {
 export async function addBookListing({
   title,
   author,
-  genre,
+  genreIds,
   status,
   condition,
 }) {
-  const genreNames = parseGenreNames(genre ?? "");
-  let matchedGenres = [];
-
-  if (genreNames.length > 0) {
-    const availableGenres = await getGenres();
-    const genresByName = new Map(
-      availableGenres.map((item) => [item.name.toLowerCase(), item]),
-    );
-
-    matchedGenres = genreNames
-      .map((name) => genresByName.get(name.toLowerCase()))
-      .filter(Boolean);
-
-    const matchedIds = new Set(matchedGenres.map((item) => item.genre_id));
-    const unknownGenres = genreNames.filter((name) => {
-      const match = genresByName.get(name.toLowerCase());
-      return !match || !matchedIds.has(match.genre_id);
-    });
-
-    if (unknownGenres.length > 0) {
-      throw new ApiError(
-        `Unknown genre${unknownGenres.length === 1 ? "" : "s"}: ${unknownGenres.join(", ")}.`,
-        400,
-        { genres: unknownGenres },
-      );
-    }
+  if (
+    !Array.isArray(genreIds) ||
+    genreIds.length === 0 ||
+    genreIds.some((genreId) => typeof genreId !== "string" || !genreId.trim())
+  ) {
+    throw new TypeError("Select at least one genre.");
   }
+
+  const uniqueGenreIds = [...new Set(genreIds)];
 
   const books = await addBook({ title, author });
   const book = books?.[0];
@@ -110,12 +81,7 @@ export async function addBookListing({
     throw new ApiError("The API did not return the new book.", 500, books);
   }
 
-  if (matchedGenres.length > 0) {
-    await addBookGenres(
-      book.book_id,
-      matchedGenres.map((item) => item.genre_id),
-    );
-  }
+  await addBookGenres(book.book_id, uniqueGenreIds);
 
   const listings = await addListing({
     bookId: book.book_id,
@@ -135,6 +101,6 @@ export async function addBookListing({
   return {
     ...listing,
     books: book,
-    genres: matchedGenres,
+    genreIds: uniqueGenreIds,
   };
 }

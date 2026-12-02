@@ -139,7 +139,7 @@ async function updateBook(
  * book_id
  *
  * Output:
- * An array of genres ('genre_id' and 'genre' name) associated with the given book_id.
+ * An array of genres ('genre_id' and 'name') associated with the given book_id.
  *
  * On error, returns undefined.
  */
@@ -149,7 +149,7 @@ async function getBookGenres(
 ) {
   const { data, error } = await supabase
     .from("book_genres")
-    .select("book_id, genres(genre_id, genre)")
+    .select("book_id, genres(genre_id, name)")
     .eq("book_id", book_id);
 
   if (error) {

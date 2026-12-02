@@ -1,38 +1,65 @@
-import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 
-// Horizontal row of filter chips.
-// Pass `activeId` + `onChange` to control the selection from the parent
-// (ListingsScreen does this to filter by genre). Without them, the chips
-// track their own selection.
-export default function CategoryChips({ categories, activeId, onChange }) {
-  const [internalActive, setInternalActive] = useState(categories[0]?.id);
-  const active = activeId !== undefined ? activeId : internalActive;
+export default function CategoryChips({
+  categories,
+  selectedGenreIds = [],
+  onChange,
+  multiple = false,
+  includeAll = false,
+}) {
+  function toggleGenre(genreId) {
+    if (!onChange) {
+      return;
+    }
 
-  const select = (id) => {
-    if (activeId === undefined) setInternalActive(id);
-    onChange?.(id);
-  };
+    if (!multiple) {
+      onChange(selectedGenreIds[0] === genreId ? [] : [genreId]);
+      return;
+    }
+
+    onChange(
+      selectedGenreIds.includes(genreId)
+        ? selectedGenreIds.filter((id) => id !== genreId)
+        : [...selectedGenreIds, genreId],
+    );
+  }
 
   return (
-    // Pin the row to its content height (grow-0 shrink-0) so the parent flex
-    // column can't squish or stretch it — that was clipping the chips
-    // vertically.
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       className="grow-0 shrink-0"
       contentContainerClassName="px-20 py-sm gap-sm items-center"
     >
-      {categories.map((cat) => {
-        const isActive = cat.id === active;
+      {includeAll ? (
+        <Pressable
+          accessibilityLabel="Show all genres"
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedGenreIds.length === 0 }}
+          onPress={() => onChange?.([])}
+          className={`px-lg py-10 rounded-pill ${
+            selectedGenreIds.length === 0 ? "bg-chip-active" : "bg-chip-bg"
+          }`}
+        >
+          <Text
+            className={`text-13 font-medium ${
+              selectedGenreIds.length === 0 ? "text-white" : "text-text-primary"
+            }`}
+          >
+            All
+          </Text>
+        </Pressable>
+      ) : null}
+      {categories.map((category) => {
+        const isActive = selectedGenreIds.includes(category.genre_id);
+
         return (
           <Pressable
-            key={cat.id}
-            onPress={() => select(cat.id)}
+            key={category.genre_id}
+            accessibilityLabel={`${isActive ? "Remove" : "Select"} ${category.name}`}
             accessibilityRole="button"
-            accessibilityLabel={`Show ${cat.label}`}
             accessibilityState={{ selected: isActive }}
+            onPress={() => toggleGenre(category.genre_id)}
             className={`px-lg py-10 rounded-pill ${
               isActive ? "bg-chip-active" : "bg-chip-bg"
             }`}
@@ -42,7 +69,7 @@ export default function CategoryChips({ categories, activeId, onChange }) {
                 isActive ? "text-white" : "text-text-primary"
               }`}
             >
-              {cat.label}
+              {category.name}
             </Text>
           </Pressable>
         );

@@ -29,6 +29,23 @@ export async function fetchListings() {
   return rows.map(toListing);
 }
 
+export async function fetchGenres() {
+  const url = `${API_BASE}/genres`;
+  let res;
+
+  try {
+    res = await fetch(url, { headers: { Accept: "application/json" } });
+  } catch (err) {
+    throw new Error(`Can't reach ${url} (${err.message})`);
+  }
+
+  if (!res.ok) {
+    throw new Error(`Couldn't load genres (HTTP ${res.status}).`);
+  }
+
+  return res.json();
+}
+
 // Cover color pairs (background + type color), all from the theme tokens.
 // A listing always gets the same pair, picked from a hash of its id.
 const COVERS = [
@@ -46,13 +63,22 @@ const COVERS = [
 function toListing(row) {
   const book = row.books ?? {};
   const title = book.title ?? "Untitled";
+  const genres = (book.book_genres ?? [])
+    .map((bookGenre) => firstRelation(bookGenre.genres))
+    .filter(Boolean);
+  const genreIds = [...new Set(genres.map((genre) => genre.genre_id))];
+  const genreNames = [
+    ...new Set(genres.map((genre) => genre.name).filter(Boolean)),
+  ];
 
   return {
     id: row.listing_id,
     bookId: row.book_id,
     title,
     author: book.author ?? "Unknown author",
-    genre: book.genre ?? "",
+    genre: genreNames.join(", "),
+    genreIds,
+    genreNames,
     description: book.description ?? "",
     condition: row.condition ?? "",
     // The listings table has no hardcover/paperback column yet.
@@ -65,7 +91,7 @@ function toListing(row) {
     // TODO(users): /listings only returns the lender's uid. Replace these
     // placeholders once the backend joins the users table.
     postedBy: {
-      uid: row.lender,
+      uid: row.lender_id,
       name: "Cal Poly student",
       email: "Email not available yet",
       initial: "?",
@@ -74,6 +100,10 @@ function toListing(row) {
     // TODO(tokens): the schema doesn't store a borrow cost yet.
     tokens: 1,
   };
+}
+
+function firstRelation(value) {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function hash(value) {

@@ -13,7 +13,10 @@ import type { Database, Tables, TablesInsert, TablesUpdate } from "./types.ts";
  * On error, returns undefined.
  */
 async function getGenres(supabase: SupabaseClient<Database>) {
-  const { data, error } = await supabase.from("genres").select();
+  const { data, error } = await supabase
+    .from("genres")
+    .select()
+    .order("name", { ascending: true });
 
   if (error) {
     console.error(error);
