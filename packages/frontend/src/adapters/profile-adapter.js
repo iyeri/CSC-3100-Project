@@ -1,5 +1,5 @@
 // profile-adapter.js
-export function toProfileModel(userData, books, reviews) {
+export function toProfileModel(userData, books, reviews, interests = []) {
   if (!userData) {
     return null;
   }
@@ -25,7 +25,7 @@ export function toProfileModel(userData, books, reviews) {
       : userData.username.slice(0, 2).toUpperCase(),
     community: userData.on_campus === true ? "On Campus" : "Off Campus",
     bio: userData.bio || "No bio available.",
-    interests: [],
+    interests,
     stats: [
       { label: "books", value: String(books.length) },
       { label: "reviews", value: String(reviews.length) },
