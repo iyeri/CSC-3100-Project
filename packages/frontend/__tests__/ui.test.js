@@ -134,27 +134,23 @@ describe("UI test 2: a user searches for a book and sees results", () => {
 
   async function searchFor(text) {
     await fireEvent.changeText(
-      screen.getByPlaceholderText("Search by title/author/genre"),
+      screen.getByPlaceholderText("Search by title, author, or genre"),
       text,
     );
   }
 
   test("searching by title shows only the matching book", async () => {
     await render(<BrowseScreen />);
-    expect(
-      screen.getByText(
-        "Enter a book title, author, or genre to search out library",
-      ),
-    ).toBeOnTheScreen();
+    expect(screen.getByText("What are you looking for?")).toBeOnTheScreen();
 
     // "e" matches every book, so this waits for the listings to load.
     await searchFor("e");
-    await screen.findByText("2 FOUND");
+    await screen.findByText("2 found");
 
     await searchFor("hobbit");
 
     expect(screen.getByText("SEARCH RESULTS")).toBeOnTheScreen();
-    expect(screen.getByText("1 FOUND")).toBeOnTheScreen();
+    expect(screen.getByText("1 found")).toBeOnTheScreen();
     const result = screen.getByHintText("View The Hobbit by J.R.R. Tolkien");
     expect(within(result).getAllByText("The Hobbit").length).toBeGreaterThan(0);
     expect(screen.queryByHintText("View Dune by Frank Herbert")).toBeNull();
@@ -163,11 +159,11 @@ describe("UI test 2: a user searches for a book and sees results", () => {
   test("searching by author finds that author's book", async () => {
     await render(<BrowseScreen />);
     await searchFor("e");
-    await screen.findByText("2 FOUND");
+    await screen.findByText("2 found");
 
     await searchFor("Herbert");
 
-    expect(screen.getByText("1 FOUND")).toBeOnTheScreen();
+    expect(screen.getByText("1 found")).toBeOnTheScreen();
     expect(
       screen.getByHintText("View Dune by Frank Herbert"),
     ).toBeOnTheScreen();
@@ -176,26 +172,22 @@ describe("UI test 2: a user searches for a book and sees results", () => {
   test("a search with no matches says no books were found", async () => {
     await render(<BrowseScreen />);
     await searchFor("e");
-    await screen.findByText("2 FOUND");
+    await screen.findByText("2 found");
 
     await searchFor("zzz");
 
-    expect(screen.getByText("0 FOUND")).toBeOnTheScreen();
-    expect(screen.getByText("No Books Found")).toBeOnTheScreen();
+    expect(screen.getByText("0 found")).toBeOnTheScreen();
+    expect(screen.getByText("No books found")).toBeOnTheScreen();
   });
 
   test("clearing the search goes back to the start prompt", async () => {
     await render(<BrowseScreen />);
     await searchFor("e");
-    await screen.findByText("2 FOUND");
+    await screen.findByText("2 found");
 
     await fireEvent.press(screen.getByRole("button", { name: "Clear" }));
 
-    expect(
-      screen.getByText(
-        "Enter a book title, author, or genre to search out library",
-      ),
-    ).toBeOnTheScreen();
+    expect(screen.getByText("What are you looking for?")).toBeOnTheScreen();
     expect(screen.queryByText("SEARCH RESULTS")).toBeNull();
   });
 });

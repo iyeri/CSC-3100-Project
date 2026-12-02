@@ -1,25 +1,24 @@
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
   StatusBar as NativeStatusBar,
+  StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
-  TextInput,
 } from "react-native";
 
+import { toBookCardModel } from "../adapters/listing-adapter";
 import { BookCard } from "../components/BookCard";
 import { getListings } from "../services/listings-client";
-import { toBookCardModel } from "../adapters/listing-adapter";
-import { colors } from "../theme";
+import { colors, fonts, radii, spacing } from "../theme";
 
-// Used to compute card widths. Keep in sync with px-18 / gap-y-12 /
-// max-w-[560px] in the classNames below.
-const PAGE_PADDING = 18;
-const GRID_GAP = 12;
+const PAGE_PADDING = spacing.lg;
+const GRID_GAP = spacing.md;
 const MAX_CONTENT_WIDTH = 560;
 
 const androidStatusBarPadding = {
@@ -29,13 +28,12 @@ const androidStatusBarPadding = {
 export function BrowseScreen() {
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState("");
+  const [listings, setListings] = useState([]);
   const contentWidth = Math.min(width, MAX_CONTENT_WIDTH);
   const bookWidth = useMemo(
     () => (contentWidth - PAGE_PADDING * 2 - GRID_GAP) / 2,
     [contentWidth],
   );
-
-  const [listings, setListings] = useState([]);
 
   useEffect(() => {
     async function fetchListings() {
@@ -57,81 +55,226 @@ export function BrowseScreen() {
 
     return searchableText.includes(query.toLowerCase().trim());
   });
+  const hasQuery = Boolean(query.trim());
+
   return (
-    <SafeAreaView className="flex-1 bg-paper" style={androidStatusBarPadding}>
-      <View className="flex-1 bg-canvas">
-        <ScrollView
-          contentContainerClassName="pb-16"
-          showsVerticalScrollIndicator={false}
-        >
-          <View className="w-full max-w-[560px] self-center bg-paper px-18">
-            <View className="h-62 flex-row items-center justify-between border-b border-line">
-              <Text className="text-ink text-16 font-black tracking-[-0.6px]">
-                OUR/LIBRARY
-              </Text>
-              <Text>Find Your Next Read</Text>
-            </View>
-            <View className="pt-28 pb-22">
-              <Text className="text-ink text-28 leading-34 font-black tracking-[-0.8px]">
-                FIND YOUR NEXT READ HERE!
-              </Text>
-              <Text className="text-muted">
-                Search for Books, Authors, and Genres
-              </Text>
-            </View>
-            <View className="min-h-48 flex-row items-center bg-canvas px-12 gap-10">
-              <Text className="text-ink text-24">⌕</Text>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search by title/author/genre"
-                placeholderTextColor={colors.muted}
-                className="flex-1 min-w-0 text-ink text-13 py-12"
-                returnKeyType="search"
-              />
-
-              {query.length > 0 && (
-                <Pressable
-                  onPress={() => setQuery("")}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear"
-                >
-                  <Text className="text-ink text-22 font-semibold px-4">X</Text>
-                </Pressable>
-              )}
-            </View>
-            <View className="flex-row items-center justify-between mb-12">
-              <Text className="text-ink text-11 font-black tracking-[0.8px]">
-                {query.trim() ? "SEARCH RESULTS" : "START YOUR SEARCH"}
-              </Text>
-              {query.trim() !== "" && <Text>{filteredBooks.length} FOUND</Text>}
-            </View>
-
-            {!query.trim() ? (
-              <View className="border border-dashed border-soft-muted px-14 py-16">
-                <Text className="text-muted text-12 leading-18 text-center">
-                  Enter a book title, author, or genre to search out library
-                </Text>
-              </View>
-            ) : filteredBooks.length > 0 ? (
-              <View className="flex-row flex-wrap justify-between pt-18 gap-y-12">
-                {filteredBooks.map((book) => (
-                  <BookCard book={book} key={book.book_id} width={bookWidth} />
-                ))}
-              </View>
-            ) : (
-              <View className="border border-dashed border-soft-muted px-14 py-16">
-                <Text className="text-muted text-12 leading-18 text-center">
-                  No Books Found
-                </Text>
-                <Text className="text-muted text-12 leading-18 text-center">
-                  Try a differnt title or author!
-                </Text>
-              </View>
-            )}
+    <SafeAreaView style={[styles.safeArea, androidStatusBarPadding]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <Text style={styles.wordmark}>OurLibrary</Text>
+            <Text style={styles.headerLabel}>Browse books</Text>
           </View>
-        </ScrollView>
-      </View>
+
+          <View style={styles.intro}>
+            <Text style={styles.eyebrow}>THE COMMUNITY SHELF</Text>
+            <Text style={styles.title}>Find your next read</Text>
+            <Text style={styles.subtitle}>
+              Search available books by title, author, or genre.
+            </Text>
+          </View>
+
+          <View style={styles.searchCard}>
+            <Text style={styles.searchIcon}>⌕</Text>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by title, author, or genre"
+              placeholderTextColor={colors.textMuted}
+              style={styles.searchInput}
+              returnKeyType="search"
+            />
+            {query.length > 0 ? (
+              <Pressable
+                accessibilityLabel="Clear"
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => setQuery("")}
+                style={styles.clearButton}
+              >
+                <Text style={styles.clearText}>×</Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsLabel}>
+              {hasQuery ? "SEARCH RESULTS" : "EXPLORE THE LIBRARY"}
+            </Text>
+            {hasQuery ? (
+              <Text style={styles.resultsCount}>
+                {filteredBooks.length} found
+              </Text>
+            ) : null}
+          </View>
+
+          {!hasQuery ? (
+            <View style={styles.messageCard}>
+              <Text style={styles.messageTitle}>What are you looking for?</Text>
+              <Text style={styles.messageText}>
+                Try a title, author, or genre to find books shared by the
+                community.
+              </Text>
+            </View>
+          ) : filteredBooks.length > 0 ? (
+            <View style={styles.bookGrid}>
+              {filteredBooks.map((book) => (
+                <BookCard book={book} key={book.id} width={bookWidth} />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.messageCard}>
+              <Text style={styles.messageTitle}>No books found</Text>
+              <Text style={styles.messageText}>
+                Try another title, author, or genre.
+              </Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.offWhite,
+  },
+  scrollContent: {
+    paddingBottom: spacing.xxl,
+  },
+  content: {
+    width: "100%",
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: PAGE_PADDING,
+  },
+  header: {
+    height: 62,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  wordmark: {
+    color: colors.darkGreen,
+    fontFamily: fonts.serif,
+    fontSize: 19,
+  },
+  headerLabel: {
+    color: colors.textMuted,
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+  },
+  intro: {
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xl,
+  },
+  eyebrow: {
+    color: colors.darkGreen,
+    fontFamily: fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 1.1,
+  },
+  title: {
+    color: colors.textPrimary,
+    fontFamily: fonts.serifBold,
+    fontSize: 31,
+    lineHeight: 37,
+    marginTop: spacing.sm,
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.sm,
+  },
+  searchCard: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderColor: colors.divider,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.lg,
+  },
+  searchIcon: {
+    color: colors.darkGreen,
+    fontFamily: fonts.sansMedium,
+    fontSize: 20,
+    marginRight: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.textPrimary,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    paddingVertical: spacing.md,
+  },
+  clearButton: {
+    alignItems: "center",
+    height: 32,
+    justifyContent: "center",
+    width: 32,
+  },
+  clearText: {
+    color: colors.textMuted,
+    fontFamily: fonts.sansMedium,
+    fontSize: 24,
+  },
+  resultsHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: spacing.md,
+    marginTop: spacing.xl,
+  },
+  resultsLabel: {
+    color: colors.textPrimary,
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  resultsCount: {
+    color: colors.textMuted,
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    textTransform: "uppercase",
+  },
+  messageCard: {
+    alignItems: "center",
+    backgroundColor: colors.white,
+    borderColor: colors.divider,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xxl,
+  },
+  messageTitle: {
+    color: colors.textPrimary,
+    fontFamily: fonts.serif,
+    fontSize: 20,
+  },
+  messageText: {
+    color: colors.textMuted,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.sm,
+    textAlign: "center",
+  },
+  bookGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    paddingTop: spacing.xs,
+    rowGap: spacing.md,
+  },
+});

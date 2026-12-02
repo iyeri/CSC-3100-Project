@@ -113,21 +113,17 @@ describe("System test 1: a user creates a new book posting", () => {
 
     await render(<AddScreen />);
     await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Beloved"),
+      screen.getByPlaceholderText("e.g. Beloved"),
       "Dune",
     );
     await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Toni Morrison "),
+      screen.getByPlaceholderText("e.g. Toni Morrison"),
       "Frank Herbert",
-    );
-    await fireEvent.changeText(
-      screen.getByPlaceholderText("ex. Available, Current Read, Lent"),
-      "Available",
     );
     await fireEvent.press(
       await screen.findByRole("button", { name: "Select Fantasy" }),
     );
-    await fireEvent.press(screen.getByText("Submit Book"));
+    await fireEvent.press(screen.getByText("Add to the library"));
 
     expect(
       await screen.findByText("Database failure (adding listing)."),
