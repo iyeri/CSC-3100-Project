@@ -36,3 +36,42 @@ export async function getReviews(userId) {
     method: "GET",
   });
 }
+
+export function updateProfile(userId, updates) {
+  if (!userId) {
+    throw new Error("A user ID is required.");
+  }
+
+  return apiRequest(`/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(updates),
+  });
+}
+
+export function getProfilePreferences(userId) {
+  if (!userId) {
+    throw new Error("A user ID is required.");
+  }
+
+  return apiRequest(`/users/${encodeURIComponent(userId)}/preferences`, {
+    method: "GET",
+  });
+}
+
+export function addProfilePreferences(userId, genreIds) {
+  return apiRequest(`/users/${encodeURIComponent(userId)}/preferences`, {
+    method: "PUT",
+    body: JSON.stringify({ genres: genreIds }),
+  });
+}
+
+export function deleteProfilePreferences(userId, genreIds) {
+  const query = genreIds
+    .map((genreId) => `genre=${encodeURIComponent(genreId)}`)
+    .join("&");
+
+  return apiRequest(
+    `/users/${encodeURIComponent(userId)}/preferences?${query}`,
+    { method: "DELETE" },
+  );
+}

@@ -6,16 +6,27 @@ import {
   ScrollView,
   StatusBar as NativeStatusBar,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
 
 import { BookCard } from "../components/BookCard";
 import { BottomNav } from "../components/BottomNav";
+import CategoryChips from "../components/CategoryChips";
 import { CurrentReadCard } from "../components/CurrentReadCard";
 import { ReviewCard } from "../components/ReviewCard";
 //import { books as initialBooks, profile, reviews } from "../data/profile";
-import { getProfile, getBooks, getReviews } from "../services/profile-client";
+import { getGenres } from "../services/add-client";
+import {
+  addProfilePreferences,
+  deleteProfilePreferences,
+  getBooks,
+  getProfile,
+  getProfilePreferences,
+  getReviews,
+  updateProfile,
+} from "../services/profile-client";
 import { toBookCardModel } from "../adapters/listing-adapter";
 import { toProfileModel } from "../adapters/profile-adapter";
 
@@ -67,15 +78,150 @@ function HeaderButton({
   );
 }
 
+function EditProfilePanel({
+  draft,
+  genres,
+  isSaving,
+  onCancel,
+  onChange,
+  onChangeGenres,
+  onSave,
+  saveError,
+  selectedGenreIds,
+}) {
+  return (
+    <View className="mt-20 rounded-22 border border-divider bg-white p-16">
+      <View className="flex-row items-center justify-between mb-16">
+        <Text className="text-text-primary font-serif text-22">
+          Edit profile
+        </Text>
+        <Pressable
+          accessibilityLabel="Close profile editor"
+          accessibilityRole="button"
+          onPress={onCancel}
+          className="w-32 h-32 rounded-16 bg-chip-bg items-center justify-center"
+        >
+          <Text className="text-text-primary text-20 leading-22">×</Text>
+        </Pressable>
+      </View>
+
+      <Text className="text-text-primary text-11 font-semibold tracking-[0.7px]">
+        DISPLAY NAME
+      </Text>
+      <TextInput
+        value={draft.name}
+        onChangeText={(value) => onChange("name", value)}
+        placeholder="Your name"
+        placeholderTextColor="#6B736C"
+        className="min-h-48 rounded-12 border border-divider bg-off-white px-12 mt-6 text-text-primary text-14"
+      />
+
+      <Text className="text-text-primary text-11 font-semibold tracking-[0.7px] mt-16">
+        BIO
+      </Text>
+      <TextInput
+        multiline
+        value={draft.bio}
+        onChangeText={(value) => onChange("bio", value)}
+        placeholder="Tell the community about yourself"
+        placeholderTextColor="#6B736C"
+        textAlignVertical="top"
+        className="min-h-96 rounded-12 border border-divider bg-off-white px-12 py-10 mt-6 text-text-primary text-14"
+      />
+
+      <Text className="text-text-primary text-11 font-semibold tracking-[0.7px] mt-16">
+        COMMUNITY
+      </Text>
+      <View className="flex-row gap-8 mt-6">
+        {[true, false].map((onCampus) => {
+          const isSelected = draft.on_campus === onCampus;
+          const label = onCampus ? "On campus" : "Off campus";
+
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={`Set community to ${label}`}
+              onPress={() => onChange("on_campus", onCampus)}
+              className={`flex-1 min-h-44 rounded-full items-center justify-center ${
+                isSelected ? "bg-dark-green" : "bg-chip-bg"
+              }`}
+            >
+              <Text
+                className={`text-12 font-semibold ${
+                  isSelected ? "text-white" : "text-text-primary"
+                }`}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Text className="text-text-primary text-11 font-semibold tracking-[0.7px] mt-18">
+        FAVORITE GENRES
+      </Text>
+      <Text className="text-text-muted text-12 leading-18 mt-4">
+        Choose the genres you want to see more often.
+      </Text>
+      <CategoryChips
+        categories={genres}
+        selectedGenreIds={selectedGenreIds}
+        onChange={onChangeGenres}
+        multiple
+      />
+
+      {saveError ? (
+        <Text className="text-coral text-12 leading-18 mt-10">{saveError}</Text>
+      ) : null}
+
+      <View className="flex-row gap-8 mt-18">
+        <Pressable
+          accessibilityRole="button"
+          onPress={onCancel}
+          className="flex-1 min-h-46 rounded-full border border-divider bg-white items-center justify-center"
+        >
+          <Text className="text-text-primary text-12 font-semibold">
+            CANCEL
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isSaving }}
+          disabled={isSaving}
+          onPress={onSave}
+          className={`flex-1 min-h-46 rounded-full bg-dark-green items-center justify-center ${
+            isSaving ? "opacity-50" : "active:opacity-[0.7]"
+          }`}
+        >
+          <Text className="text-white text-12 font-semibold">
+            {isSaving ? "SAVING..." : "SAVE CHANGES"}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export function ProfileScreen({ userId, onLogout }) {
   const [activeTab, setActiveTab] = useState("library");
   const [profile, setProfile] = useState(null);
+  const [profileRecord, setProfileRecord] = useState(null);
+  const [genres, setGenres] = useState([]);
+  const [preferenceGenreIds, setPreferenceGenreIds] = useState([]);
   const [books, setBooks] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [draftGenreIds, setDraftGenreIds] = useState([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
   const currentReads = useMemo(
     () => books.filter((book) => book.isCurrentRead),
     [books],
@@ -99,14 +245,27 @@ export function ProfileScreen({ userId, onLogout }) {
       try {
         setLoadError(null);
 
-        const [profileData, booksData, reviewsData] = await Promise.all([
-          getProfile(userId),
-          getBooks(userId),
-          getReviews(userId),
-        ]);
+        const [profileData, booksData, reviewsData, preferences, genreData] =
+          await Promise.all([
+            getProfile(userId),
+            getBooks(userId),
+            getReviews(userId),
+            getProfilePreferences(userId),
+            getGenres(),
+          ]);
 
         if (!cancelled) {
-          setProfile(toProfileModel(profileData, booksData, reviewsData));
+          const preferenceIds = preferences.map((item) => item.genre_id);
+          const interestNames = genreData
+            .filter((genre) => preferenceIds.includes(genre.genre_id))
+            .map((genre) => genre.name);
+
+          setProfile(
+            toProfileModel(profileData, booksData, reviewsData, interestNames),
+          );
+          setProfileRecord(profileData);
+          setGenres(genreData);
+          setPreferenceGenreIds(preferenceIds);
           setBooks(booksData.map(toBookCardModel));
           setReviews(reviewsData);
         }
@@ -143,6 +302,56 @@ export function ProfileScreen({ userId, onLogout }) {
       setLogoutError("Unable to log out. Please try again.");
     } finally {
       setIsLoggingOut(false);
+    }
+  };
+
+  const openEditor = () => {
+    setSaveError(null);
+    setDraft({
+      name: profileRecord.name ?? "",
+      bio: profileRecord.bio ?? "",
+      on_campus: profileRecord.on_campus === true,
+    });
+    setDraftGenreIds(preferenceGenreIds);
+    setIsEditing(true);
+  };
+
+  const saveProfile = async () => {
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      const updatedUsers = await updateProfile(userId, {
+        name: draft.name.trim() || null,
+        bio: draft.bio.trim() || null,
+        on_campus: draft.on_campus,
+      });
+      const updatedUser = updatedUsers[0];
+      const removedGenreIds = preferenceGenreIds.filter(
+        (genreId) => !draftGenreIds.includes(genreId),
+      );
+      const addedGenreIds = draftGenreIds.filter(
+        (genreId) => !preferenceGenreIds.includes(genreId),
+      );
+
+      if (removedGenreIds.length > 0) {
+        await deleteProfilePreferences(userId, removedGenreIds);
+      }
+      if (addedGenreIds.length > 0) {
+        await addProfilePreferences(userId, addedGenreIds);
+      }
+
+      const interestNames = genres
+        .filter((genre) => draftGenreIds.includes(genre.genre_id))
+        .map((genre) => genre.name);
+      setProfile(toProfileModel(updatedUser, books, reviews, interestNames));
+      setProfileRecord(updatedUser);
+      setPreferenceGenreIds(draftGenreIds);
+      setIsEditing(false);
+    } catch (error) {
+      setSaveError(error.message || "Unable to save your profile.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -281,25 +490,34 @@ export function ProfileScreen({ userId, onLogout }) {
               ))}
             </View>
 
-            <View className="flex-row gap-9 mt-22">
+            <View className="mt-22">
               <Pressable
                 accessibilityRole="button"
-                className="flex-1 h-47 bg-dark-green rounded-full items-center justify-center active:opacity-[0.58]"
+                accessibilityLabel="Edit profile"
+                onPress={openEditor}
+                className="h-47 bg-dark-green rounded-full items-center justify-center active:opacity-[0.58]"
               >
                 <Text className="text-white text-12 font-semibold tracking-[0.5px]">
                   EDIT PROFILE
                 </Text>
               </Pressable>
-              <Pressable
-                accessibilityLabel="Share profile"
-                accessibilityRole="button"
-                className="w-50 h-47 border border-divider rounded-full bg-white items-center justify-center active:opacity-[0.58]"
-              >
-                <Text className="text-text-primary text-20 font-semibold">
-                  ↗
-                </Text>
-              </Pressable>
             </View>
+
+            {isEditing ? (
+              <EditProfilePanel
+                draft={draft}
+                genres={genres}
+                isSaving={isSaving}
+                onCancel={() => setIsEditing(false)}
+                onChange={(field, value) =>
+                  setDraft((current) => ({ ...current, [field]: value }))
+                }
+                onChangeGenres={setDraftGenreIds}
+                onSave={saveProfile}
+                saveError={saveError}
+                selectedGenreIds={draftGenreIds}
+              />
+            ) : null}
 
             {/* <View className="flex-row items-center bg-acid mt-18 px-14 py-13">
               <View className="w-34 h-34 rounded-17 bg-ink items-center justify-center">
