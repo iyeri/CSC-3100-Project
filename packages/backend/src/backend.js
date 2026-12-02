@@ -306,7 +306,6 @@ app.delete("/users/:uid/preferences", requireAuth, async (req, res) => {
 });
 
 app.get("/users/:uid/reads", requireAuth, async (req, res) => {
-
   const data = await readService.getUserReads(req.db_client, req.params.uid);
 
   if (data === undefined) {
