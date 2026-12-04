@@ -75,3 +75,23 @@ export function deleteProfilePreferences(userId, genreIds) {
     { method: "DELETE" },
   );
 }
+
+export function getCurrentReads(userId) {
+  return apiRequest(`/users/${encodeURIComponent(userId)}/reads`, {
+    method: "GET",
+  });
+}
+
+export function addCurrentRead(userId, bookId) {
+  return apiRequest(`/users/${encodeURIComponent(userId)}/reads`, {
+    method: "POST",
+    body: JSON.stringify({ book_id: bookId }),
+  });
+}
+
+export function removeCurrentRead(userId, bookId) {
+  return apiRequest(
+    `/users/${encodeURIComponent(userId)}/reads/${encodeURIComponent(bookId)}`,
+    { method: "DELETE" },
+  );
+}

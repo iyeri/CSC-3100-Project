@@ -19,16 +19,22 @@ import { ReviewCard } from "../components/ReviewCard";
 //import { books as initialBooks, profile, reviews } from "../data/profile";
 import { getGenres } from "../services/add-client";
 import {
+  addCurrentRead,
   addProfilePreferences,
   deleteProfilePreferences,
   getBooks,
+  getCurrentReads,
   getProfile,
   getProfilePreferences,
   getReviews,
+  removeCurrentRead,
   updateProfile,
 } from "../services/profile-client";
 import { toBookCardModel } from "../adapters/listing-adapter";
-import { toProfileModel } from "../adapters/profile-adapter";
+import {
+  toCurrentReadModel,
+  toProfileModel,
+} from "../adapters/profile-adapter";
 
 // Used to compute card widths. Keep in sync with px-18 / max-w-[560px] in the
 // classNames below.
@@ -212,6 +218,8 @@ export function ProfileScreen({ userId, onLogout }) {
   const [genres, setGenres] = useState([]);
   const [preferenceGenreIds, setPreferenceGenreIds] = useState([]);
   const [books, setBooks] = useState([]);
+  const [currentReads, setCurrentReads] = useState([]);
+  const [currentReadError, setCurrentReadError] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -222,22 +230,6 @@ export function ProfileScreen({ userId, onLogout }) {
   const [draftGenreIds, setDraftGenreIds] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
-  const currentReads = useMemo(
-    () => books.filter((book) => book.isCurrentRead),
-    [books],
-  );
-
-  // Local-only for now; swap for an API call once the backend supports it.
-  const toggleCurrentRead = (bookId) => {
-    setBooks((prev) =>
-      prev.map((book) =>
-        book.id === bookId
-          ? { ...book, isCurrentRead: !book.isCurrentRead }
-          : book,
-      ),
-    );
-  };
-
   useEffect(() => {
     let cancelled = false;
 
@@ -245,14 +237,21 @@ export function ProfileScreen({ userId, onLogout }) {
       try {
         setLoadError(null);
 
-        const [profileData, booksData, reviewsData, preferences, genreData] =
-          await Promise.all([
-            getProfile(userId),
-            getBooks(userId),
-            getReviews(userId),
-            getProfilePreferences(userId),
-            getGenres(),
-          ]);
+        const [
+          profileData,
+          booksData,
+          reviewsData,
+          preferences,
+          genreData,
+          readsData,
+        ] = await Promise.all([
+          getProfile(userId),
+          getBooks(userId),
+          getReviews(userId),
+          getProfilePreferences(userId),
+          getGenres(),
+          getCurrentReads(userId),
+        ]);
 
         if (!cancelled) {
           const preferenceIds = preferences.map((item) => item.genre_id);
@@ -266,7 +265,19 @@ export function ProfileScreen({ userId, onLogout }) {
           setProfileRecord(profileData);
           setGenres(genreData);
           setPreferenceGenreIds(preferenceIds);
-          setBooks(booksData.map(toBookCardModel));
+          const mappedReads = readsData.map(toCurrentReadModel);
+          const readBookIds = new Set(mappedReads.map((read) => read.bookId));
+
+          setBooks(
+            booksData.map((listing) => {
+              const book = toBookCardModel(listing);
+              return {
+                ...book,
+                isCurrentRead: readBookIds.has(book.book_id),
+              };
+            }),
+          );
+          setCurrentReads(mappedReads);
           setReviews(reviewsData);
         }
       } catch (error) {
@@ -283,6 +294,45 @@ export function ProfileScreen({ userId, onLogout }) {
       cancelled = true;
     };
   }, [userId]);
+
+  const toggleCurrentRead = async (book) => {
+    const bookId = book.book_id ?? book.bookId;
+    const existingRead = currentReads.find((read) => read.bookId === bookId);
+
+    if (!bookId) {
+      return;
+    }
+
+    setCurrentReadError(null);
+
+    try {
+      if (existingRead) {
+        await removeCurrentRead(userId, bookId);
+        setCurrentReads((reads) =>
+          reads.filter((read) => read.bookId !== bookId),
+        );
+        setBooks((items) =>
+          items.map((item) =>
+            item.book_id === bookId ? { ...item, isCurrentRead: false } : item,
+          ),
+        );
+        return;
+      }
+
+      const rows = await addCurrentRead(userId, bookId);
+      const addedRead = toCurrentReadModel(rows[0], currentReads.length);
+      setCurrentReads((reads) => [...reads, addedRead]);
+      setBooks((items) =>
+        items.map((item) =>
+          item.book_id === bookId ? { ...item, isCurrentRead: true } : item,
+        ),
+      );
+    } catch (error) {
+      setCurrentReadError(
+        error.message || "Unable to update your current reads.",
+      );
+    }
+  };
 
   const { width } = useWindowDimensions();
   const contentWidth = Math.min(width, MAX_CONTENT_WIDTH);
@@ -549,7 +599,7 @@ export function ProfileScreen({ userId, onLogout }) {
                     <CurrentReadCard
                       book={book}
                       key={book.id}
-                      onRemove={() => toggleCurrentRead(book.id)}
+                      onRemove={() => toggleCurrentRead(book)}
                     />
                   ))}
                 </ScrollView>
@@ -561,6 +611,11 @@ export function ProfileScreen({ userId, onLogout }) {
                   </Text>
                 </View>
               )}
+              {currentReadError ? (
+                <Text className="text-coral text-12 leading-18 mt-10">
+                  {currentReadError}
+                </Text>
+              ) : null}
             </View>
 
             <View className="flex-row mt-30 gap-8">
@@ -592,7 +647,7 @@ export function ProfileScreen({ userId, onLogout }) {
                   <BookCard
                     book={book}
                     key={book.id}
-                    onToggleCurrentRead={() => toggleCurrentRead(book.id)}
+                    onToggleCurrentRead={() => toggleCurrentRead(book)}
                     width={bookWidth}
                   />
                 ))}
