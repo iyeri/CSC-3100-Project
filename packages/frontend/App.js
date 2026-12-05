@@ -140,27 +140,21 @@ export default function App() {
   const screen = () => {
     switch (activeTab) {
       case "Home":
-        return (
-          <ListingsScreen
-            onOpenListing={setSelectedListing}
-            onOpenBrowse={() => setActiveTab("Browse")}
-          />
-        );
+        return <ListingsScreen onOpenListing={setSelectedListing} />;
       case "Browse":
-        return <BrowseScreen />;
+        return <BrowseScreen onOpenListing={setSelectedListing} />;
       case "Add":
         return <AddScreen />;
       case "Profile":
         return (
-          <ProfileScreen userId={session.user.id} onLogout={handleLogout} />
-        );
-      default:
-        return (
-          <ListingsScreen
+          <ProfileScreen
+            userId={session.user.id}
+            onLogout={handleLogout}
             onOpenListing={setSelectedListing}
-            onOpenBrowse={() => setActiveTab("Browse")}
           />
         );
+      default:
+        return <ListingsScreen onOpenListing={setSelectedListing} />;
     }
   };
 
@@ -172,6 +166,7 @@ export default function App() {
         <StatusBar style="dark" />
         <ListingDetailScreen
           listing={selectedListing}
+          currentUserId={session.user.id}
           onBack={() => setSelectedListing(null)}
         />
       </View>

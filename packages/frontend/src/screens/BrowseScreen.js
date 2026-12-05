@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { toBookCardModel } from "../adapters/listing-adapter";
+import { toListing } from "../api/listings";
 import { BookCard } from "../components/BookCard";
 import { getListings } from "../services/listings-client";
 import { colors, fonts, radii, spacing } from "../theme";
@@ -25,7 +26,9 @@ const androidStatusBarPadding = {
   paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight : 0,
 };
 
-export function BrowseScreen() {
+// onOpenListing opens the same detail view as the home page. Cards keep the
+// raw backend row, so toListing() turns it into the detail screen's shape.
+export function BrowseScreen({ onOpenListing }) {
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState("");
   const [listings, setListings] = useState([]);
@@ -72,9 +75,6 @@ export function BrowseScreen() {
           <View style={styles.intro}>
             <Text style={styles.eyebrow}>THE COMMUNITY SHELF</Text>
             <Text style={styles.title}>Find your next read</Text>
-            <Text style={styles.subtitle}>
-              Search available books by title, author, or genre.
-            </Text>
           </View>
 
           <View style={styles.searchCard}>
@@ -100,29 +100,24 @@ export function BrowseScreen() {
             ) : null}
           </View>
 
-          <View style={styles.resultsHeader}>
-            <Text style={styles.resultsLabel}>
-              {hasQuery ? "SEARCH RESULTS" : "EXPLORE THE LIBRARY"}
-            </Text>
-            {hasQuery ? (
+          {hasQuery ? (
+            <View style={styles.resultsHeader}>
+              <Text style={styles.resultsLabel}>SEARCH RESULTS</Text>
               <Text style={styles.resultsCount}>
                 {filteredBooks.length} found
               </Text>
-            ) : null}
-          </View>
-
-          {!hasQuery ? (
-            <View style={styles.messageCard}>
-              <Text style={styles.messageTitle}>What are you looking for?</Text>
-              <Text style={styles.messageText}>
-                Try a title, author, or genre to find books shared by the
-                community.
-              </Text>
             </View>
-          ) : filteredBooks.length > 0 ? (
+          ) : null}
+
+          {!hasQuery ? null : filteredBooks.length > 0 ? (
             <View style={styles.bookGrid}>
               {filteredBooks.map((book) => (
-                <BookCard book={book} key={book.id} width={bookWidth} />
+                <BookCard
+                  book={book}
+                  key={book.id}
+                  width={bookWidth}
+                  onPress={() => onOpenListing?.(toListing(book))}
+                />
               ))}
             </View>
           ) : (
@@ -186,13 +181,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.serifBold,
     fontSize: 31,
     lineHeight: 37,
-    marginTop: spacing.sm,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    lineHeight: 21,
     marginTop: spacing.sm,
   },
   searchCard: {

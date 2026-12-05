@@ -6,6 +6,9 @@ export default function CategoryChips({
   onChange,
   multiple = false,
   includeAll = false,
+  // The home page needs 20px side padding to match its page edges. Inside a
+  // form (e.g. Add a book) pass inset={false} so chips line up with the label.
+  inset = true,
 }) {
   function toggleGenre(genreId) {
     if (!onChange) {
@@ -29,7 +32,7 @@ export default function CategoryChips({
       horizontal
       showsHorizontalScrollIndicator={false}
       className="grow-0 shrink-0"
-      contentContainerClassName="px-20 py-sm gap-sm items-center"
+      contentContainerClassName={`${inset ? "px-20" : "px-0"} py-sm gap-sm items-center`}
     >
       {includeAll ? (
         <Pressable

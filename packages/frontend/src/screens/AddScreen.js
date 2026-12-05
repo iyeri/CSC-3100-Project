@@ -139,9 +139,6 @@ export function AddScreen({ onAddListing }) {
           <View style={styles.intro}>
             <Text style={styles.eyebrow}>SHARE WITH THE COMMUNITY</Text>
             <Text style={styles.title}>Add a book to the library</Text>
-            <Text style={styles.subtitle}>
-              Give another reader the chance to discover one of your books.
-            </Text>
           </View>
 
           <View style={styles.formCard}>
@@ -180,6 +177,7 @@ export function AddScreen({ onAddListing }) {
                   selectedGenreIds={selectedGenreIds}
                   onChange={setSelectedGenreIds}
                   multiple
+                  inset={false}
                 />
               )}
               {genreError ? (
@@ -315,13 +313,6 @@ const styles = StyleSheet.create({
     lineHeight: 37,
     marginTop: spacing.sm,
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: spacing.sm,
-  },
   formCard: {
     backgroundColor: colors.white,
     borderColor: colors.divider,
@@ -358,17 +349,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  // marginTop matches the genre row's py-sm so both rows sit the same
+  // distance below their help text.
   conditionOptions: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
   },
+  // Same size as the genre chips (px-lg py-10) so the two rows match.
   conditionChip: {
     backgroundColor: colors.chipBg,
     borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
   },
   conditionChipSelected: {
     backgroundColor: colors.chipActive,

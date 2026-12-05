@@ -13,8 +13,7 @@ const items = [
 
 // Tailwind resolves conflicting classes by stylesheet order, not className
 // order, so each state gets its own complete set of text classes.
-function iconTextClass(primary, active) {
-  if (primary) return "text-paper text-30 leading-31 font-light";
+function iconTextClass(active) {
   if (active) return "text-ink text-18 leading-27 font-semibold";
   return "text-soft-muted text-24 leading-27 font-semibold";
 }
@@ -33,26 +32,33 @@ export function BottomNav({ activeTab, onNavigate }) {
               onPress={() => onNavigate(item.label)}
               className="flex-1 items-center justify-center gap-2 active:opacity-[0.55]"
             >
-              <View
-                className={
-                  item.primary
-                    ? "w-48 h-48 -mt-12 rounded-24 bg-ink border-4 border-paper items-center justify-center"
-                    : "h-28 items-center justify-center"
-                }
-              >
-                <Text className={iconTextClass(item.primary, active)}>
-                  {item.icon}
-                </Text>
+              {/* Every icon sits in the same 28px-tall slot, so the Add
+                  circle's center lines up with the other icons. */}
+              <View className="h-28 items-center justify-center">
+                {item.primary ? (
+                  // The plus is two bars instead of a "+" character, because
+                  // a font glyph never sits exactly in the circle's middle.
+                  <View className="w-36 h-36 rounded-full bg-ink items-center justify-center">
+                    <View className="absolute w-14 h-2 rounded-full bg-paper" />
+                    <View className="absolute w-2 h-14 rounded-full bg-paper" />
+                  </View>
+                ) : (
+                  <Text className={iconTextClass(active)}>{item.icon}</Text>
+                )}
               </View>
-              {!item.primary && (
-                <Text
-                  className={`text-9 font-bold ${
-                    active ? "text-ink" : "text-soft-muted"
-                  }`}
-                >
-                  {item.label}
-                </Text>
-              )}
+              {/* The Add label stays hidden but keeps its space, so all five
+                  icons share the same vertical position. */}
+              <Text
+                className={`text-9 font-bold ${
+                  item.primary
+                    ? "opacity-0"
+                    : active
+                      ? "text-ink"
+                      : "text-soft-muted"
+                }`}
+              >
+                {item.label}
+              </Text>
             </Pressable>
           );
         })}

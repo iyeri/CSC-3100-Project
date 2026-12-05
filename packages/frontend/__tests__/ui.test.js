@@ -141,7 +141,7 @@ describe("UI test 2: a user searches for a book and sees results", () => {
 
   test("searching by title shows only the matching book", async () => {
     await render(<BrowseScreen />);
-    expect(screen.getByText("What are you looking for?")).toBeOnTheScreen();
+    expect(screen.getByText("Find your next read")).toBeOnTheScreen();
 
     // "e" matches every book, so this waits for the listings to load.
     await searchFor("e");
@@ -180,14 +180,17 @@ describe("UI test 2: a user searches for a book and sees results", () => {
     expect(screen.getByText("No books found")).toBeOnTheScreen();
   });
 
-  test("clearing the search goes back to the start prompt", async () => {
+  test("clearing the search hides the results", async () => {
     await render(<BrowseScreen />);
     await searchFor("e");
     await screen.findByText("2 found");
 
     await fireEvent.press(screen.getByRole("button", { name: "Clear" }));
 
-    expect(screen.getByText("What are you looking for?")).toBeOnTheScreen();
     expect(screen.queryByText("SEARCH RESULTS")).toBeNull();
+    expect(screen.queryByHintText("View Dune by Frank Herbert")).toBeNull();
+    expect(
+      screen.getByPlaceholderText("Search by title, author, or genre"),
+    ).toHaveDisplayValue("");
   });
 });

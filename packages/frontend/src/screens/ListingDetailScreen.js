@@ -18,12 +18,21 @@ import { colors, fonts, radii, spacing } from "../theme";
 //   - listing: a posting from src/api/listings.js (title, author, genre,
 //     condition, format, tokens, postedAt, postedBy, cover, accent).
 //   - onBack: called when the user taps the back chevron.
+//   - currentUserId: the signed-in user's id. When it matches the listing's
+//     lender, the email and "Request to Borrow" buttons are hidden.
 //
 // All actions are stubbed: the mail button pops an Alert with the poster's
 // email and the "Request to Borrow" CTA pops a confirmation. Wire these to
 // Supabase (loans insert, mailto: deep link) once the backend lands.
-export default function ListingDetailScreen({ listing, onBack }) {
+export default function ListingDetailScreen({
+  listing,
+  onBack,
+  currentUserId,
+}) {
   if (!listing) return null;
+
+  const isOwnListing =
+    Boolean(currentUserId) && listing.postedBy?.uid === currentUserId;
 
   const patternIndex =
     typeof listing.pattern === "number"
@@ -132,26 +141,31 @@ export default function ListingDetailScreen({ listing, onBack }) {
         </View>
       </ScrollView>
 
-      {/* Sticky bottom bar: mail + Request to Borrow. */}
-      <View style={styles.bottomBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Email ${listing.postedBy.name}`}
-          onPress={handleMail}
-          style={({ pressed }) => [styles.mailBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.mailGlyph}>✉</Text>
-        </Pressable>
+      {/* Sticky bottom bar: mail + Request to Borrow. Hidden on the user's
+          own postings, since you can't borrow from or email yourself. */}
+      {isOwnListing ? null : (
+        <View style={styles.bottomBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Email ${listing.postedBy.name}`}
+            onPress={handleMail}
+            style={({ pressed }) => [styles.mailBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.mailGlyph}>✉</Text>
+          </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Request to borrow for ${tokensLabel}`}
-          onPress={handleRequest}
-          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-        >
-          <Text style={styles.ctaText}>Request to Borrow ({tokensLabel})</Text>
-        </Pressable>
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Request to borrow for ${tokensLabel}`}
+            onPress={handleRequest}
+            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+          >
+            <Text style={styles.ctaText}>
+              Request to Borrow ({tokensLabel})
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

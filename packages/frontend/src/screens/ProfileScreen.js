@@ -15,7 +15,6 @@ import { BookCard } from "../components/BookCard";
 import { BottomNav } from "../components/BottomNav";
 import CategoryChips from "../components/CategoryChips";
 import { CurrentReadCard } from "../components/CurrentReadCard";
-import { ReviewCard } from "../components/ReviewCard";
 //import { books as initialBooks, profile, reviews } from "../data/profile";
 import { getGenres } from "../services/add-client";
 import {
@@ -26,7 +25,6 @@ import {
   getCurrentReads,
   getProfile,
   getProfilePreferences,
-  getReviews,
   removeCurrentRead,
   updateProfile,
 } from "../services/profile-client";
@@ -35,6 +33,7 @@ import {
   toCurrentReadModel,
   toProfileModel,
 } from "../adapters/profile-adapter";
+import { toListing } from "../api/listings";
 
 // Used to compute card widths. Keep in sync with px-18 / max-w-[560px] in the
 // classNames below.
@@ -45,18 +44,6 @@ const MAX_CONTENT_WIDTH = 560;
 const androidStatusBarPadding = {
   paddingTop: Platform.OS === "android" ? NativeStatusBar.currentHeight : 0,
 };
-
-function tabClass(active) {
-  return `flex-1 py-12 items-center rounded-full ${
-    active ? "bg-dark-green" : "bg-chip-bg"
-  }`;
-}
-
-function tabTextClass(active) {
-  return `text-11 font-semibold tracking-[0.4px] ${
-    active ? "text-white" : "text-text-muted"
-  }`;
-}
 
 function HeaderButton({
   accessibilityExpanded,
@@ -211,8 +198,8 @@ function EditProfilePanel({
   );
 }
 
-export function ProfileScreen({ userId, onLogout }) {
-  const [activeTab, setActiveTab] = useState("library");
+// onOpenListing opens the same detail view as the home page.
+export function ProfileScreen({ userId, onLogout, onOpenListing }) {
   const [profile, setProfile] = useState(null);
   const [profileRecord, setProfileRecord] = useState(null);
   const [genres, setGenres] = useState([]);
@@ -220,7 +207,6 @@ export function ProfileScreen({ userId, onLogout }) {
   const [books, setBooks] = useState([]);
   const [currentReads, setCurrentReads] = useState([]);
   const [currentReadError, setCurrentReadError] = useState(null);
-  const [reviews, setReviews] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -237,21 +223,14 @@ export function ProfileScreen({ userId, onLogout }) {
       try {
         setLoadError(null);
 
-        const [
-          profileData,
-          booksData,
-          reviewsData,
-          preferences,
-          genreData,
-          readsData,
-        ] = await Promise.all([
-          getProfile(userId),
-          getBooks(userId),
-          getReviews(userId),
-          getProfilePreferences(userId),
-          getGenres(),
-          getCurrentReads(userId),
-        ]);
+        const [profileData, booksData, preferences, genreData, readsData] =
+          await Promise.all([
+            getProfile(userId),
+            getBooks(userId),
+            getProfilePreferences(userId),
+            getGenres(),
+            getCurrentReads(userId),
+          ]);
 
         if (!cancelled) {
           const preferenceIds = preferences.map((item) => item.genre_id);
@@ -259,9 +238,7 @@ export function ProfileScreen({ userId, onLogout }) {
             .filter((genre) => preferenceIds.includes(genre.genre_id))
             .map((genre) => genre.name);
 
-          setProfile(
-            toProfileModel(profileData, booksData, reviewsData, interestNames),
-          );
+          setProfile(toProfileModel(profileData, booksData, interestNames));
           setProfileRecord(profileData);
           setGenres(genreData);
           setPreferenceGenreIds(preferenceIds);
@@ -278,7 +255,6 @@ export function ProfileScreen({ userId, onLogout }) {
             }),
           );
           setCurrentReads(mappedReads);
-          setReviews(reviewsData);
         }
       } catch (error) {
         if (!cancelled) {
@@ -394,7 +370,7 @@ export function ProfileScreen({ userId, onLogout }) {
       const interestNames = genres
         .filter((genre) => draftGenreIds.includes(genre.genre_id))
         .map((genre) => genre.name);
-      setProfile(toProfileModel(updatedUser, books, reviews, interestNames));
+      setProfile(toProfileModel(updatedUser, books, interestNames));
       setProfileRecord(updatedUser);
       setPreferenceGenreIds(draftGenreIds);
       setIsEditing(false);
@@ -437,9 +413,6 @@ export function ProfileScreen({ userId, onLogout }) {
                 OurLibrary
               </Text>
               <View className="flex-row items-center gap-8">
-                <HeaderButton accessibilityLabel="Share profile">
-                  ↗
-                </HeaderButton>
                 <View className="relative z-50">
                   <HeaderButton
                     accessibilityExpanded={isMenuOpen}
@@ -618,47 +591,26 @@ export function ProfileScreen({ userId, onLogout }) {
               ) : null}
             </View>
 
-            <View className="flex-row mt-30 gap-8">
-              <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === "library" }}
-                onPress={() => setActiveTab("library")}
-                className={tabClass(activeTab === "library")}
-              >
-                <Text className={tabTextClass(activeTab === "library")}>
-                  LIBRARY · {books.length}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === "reviews" }}
-                onPress={() => setActiveTab("reviews")}
-                className={tabClass(activeTab === "reviews")}
-              >
-                <Text className={tabTextClass(activeTab === "reviews")}>
-                  REVIEWS · {reviews.length}
-                </Text>
-              </Pressable>
+            <View className="flex-row items-center justify-between mt-30">
+              <Text className="text-text-primary font-serif text-20">
+                LIBRARY
+              </Text>
+              <Text className="text-text-muted text-13 font-medium">
+                {books.length}
+              </Text>
             </View>
 
-            {activeTab === "library" ? (
-              <View className="flex-row flex-wrap justify-between pt-18">
-                {books.map((book) => (
-                  <BookCard
-                    book={book}
-                    key={book.id}
-                    onToggleCurrentRead={() => toggleCurrentRead(book)}
-                    width={bookWidth}
-                  />
-                ))}
-              </View>
-            ) : (
-              <View className="pb-18">
-                {reviews.map((review) => (
-                  <ReviewCard key={review.review_id} review={review} />
-                ))}
-              </View>
-            )}
+            <View className="flex-row flex-wrap justify-between pt-18">
+              {books.map((book) => (
+                <BookCard
+                  book={book}
+                  key={book.id}
+                  onPress={() => onOpenListing?.(toListing(book))}
+                  onToggleCurrentRead={() => toggleCurrentRead(book)}
+                  width={bookWidth}
+                />
+              ))}
+            </View>
           </View>
         </ScrollView>
       </View>

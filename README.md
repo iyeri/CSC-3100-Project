@@ -139,7 +139,7 @@ npm --workspace frontend run test
 The tests cover two user stories:
 
 - **"As a user, I want to click on a book posting and see a detailed book posting view":** tapping a posting on the home page shows its title, author, condition, posted date, and "Request to Borrow" button; the back button returns to the home page.
-- **"As a user, I want to search for an item and see results of books":** searching by title or author shows only matching books; a search with no matches shows "No Books Found"; clearing the search shows the starting prompt again.
+- **"As a user, I want to search for an item and see results of books":** searching by title or author shows only matching books; a search with no matches shows "No Books Found"; clearing the search empties the search box and hides the results.
 
 These tests were written after the screens they cover, so they were not developed with TDD.
 

@@ -1,19 +1,27 @@
 import { API_BASE } from "../config";
+import { getAccessToken } from "../services/token-storage";
 import { colors } from "../theme";
 
 // Fetches book postings from the Express backend. GET /listings returns each
 // listing joined with its book row:
 //
-//   { listing_id, book_id, availability, condition, lender, date_posted,
-//     books: { book_id, title, author, genre, description } }
+//   { listing_id, book_id, availability, condition, lender_id, date_posted,
+//     books: { book_id, title, author, description, book_genres },
+//     users: { username, calpoly_email } }
+//
+// The signed-in user's token is sent so the backend can include the lender
+// (`users`); without it, `users` is null.
 //
 // The backend answers 404 when there are no listings, so that resolves to an
 // empty array instead of an error.
 export async function fetchListings() {
   const url = `${API_BASE}/listings`;
+  const headers = { Accept: "application/json" };
+  const token = await getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
-    res = await fetch(url, { headers: { Accept: "application/json" } });
+    res = await fetch(url, { headers });
   } catch (err) {
     // Network-level failure: include the address so it's clear which
     // server the app tried to reach.
@@ -60,8 +68,11 @@ const COVERS = [
 ];
 
 // Maps a backend row to the shape BookCard and ListingDetailScreen render.
-function toListing(row) {
+// Exported so other screens (e.g. Profile) can open the same detail view.
+export function toListing(row) {
   const book = row.books ?? {};
+  const lender = firstRelation(row.users);
+  const lenderName = lender?.username || "Cal Poly student";
   const title = book.title ?? "Untitled";
   const genres = (book.book_genres ?? [])
     .map((bookGenre) => firstRelation(bookGenre.genres))
@@ -88,13 +99,12 @@ function toListing(row) {
     postedAt: row.date_posted ?? null,
     mark: title.charAt(0).toUpperCase(),
     ...COVERS[hash(row.listing_id) % COVERS.length],
-    // TODO(users): /listings only returns the lender's uid. Replace these
-    // placeholders once the backend joins the users table.
+    // Falls back to placeholders when the backend doesn't return the lender.
     postedBy: {
       uid: row.lender_id,
-      name: "Cal Poly student",
-      email: "Email not available yet",
-      initial: "?",
+      name: lenderName,
+      email: lender?.calpoly_email || "Email not available yet",
+      initial: lender?.username ? lenderName.charAt(0).toUpperCase() : "?",
       avatarBg: colors.darkGreen,
     },
     // TODO(tokens): the schema doesn't store a borrow cost yet.
