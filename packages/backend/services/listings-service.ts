@@ -23,7 +23,11 @@ async function getListings(
 ) {
   let query = supabase
     .from("listings")
-    .select("*, books(*, book_genres(genres(genre_id, name)))");
+    // users(...) is the lender, via listings.lender_id. Row-level security
+    // only returns it for signed-in requests; anonymous requests get null.
+    .select(
+      "*, books(*, book_genres(genres(genre_id, name))), users(username, calpoly_email)",
+    );
 
   if (listing_id !== undefined) {
     query.eq("listing_id", listing_id);
