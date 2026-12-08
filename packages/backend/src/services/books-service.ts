@@ -21,17 +21,23 @@ async function getBooks(
   book_id?: Tables<"books">["book_id"],
   title?: NonNullable<Tables<"books">["title"]>,
   author?: NonNullable<Tables<"books">["author"]>,
+  genre?: NonNullable<Tables<"genres">["name"]>
 ) {
-  let query = supabase.from("books").select();
+  let query = supabase
+    .from("book_genres")
+    .select("books!inner(book_id, title, author, description), genres!inner(name)");
 
   if (book_id !== undefined) {
-    query.eq("book_id", book_id);
+    query.eq("books.book_id", book_id);
   }
   if (title !== undefined) {
-    query.eq("title", title);
+    query.eq("books.title", title);
   }
   if (author !== undefined) {
-    query.eq("author", author);
+    query.eq("books.author", author);
+  }
+  if (genre !== undefined) {
+    query.eq("genre.name", genre);
   }
 
   const { data, error } = await query;
@@ -149,7 +155,7 @@ async function getBookGenres(
 ) {
   const { data, error } = await supabase
     .from("book_genres")
-    .select("book_id, genres(genre_id, genre)")
+    .select("book_id, genres(genre_id, name)")
     .eq("book_id", book_id);
 
   if (error) {
