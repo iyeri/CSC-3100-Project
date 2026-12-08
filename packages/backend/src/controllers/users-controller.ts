@@ -1,6 +1,7 @@
 import userService from "../services/users-service.ts";
 import loanService from "../services/loans-service.ts";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import readsService from "../services/reads-service.ts";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Request, Response } from "express";
 import type {
   Database,
@@ -21,6 +22,7 @@ interface RequestWithDbClient<
   Query = Record<string, never>,
 > extends Request<Params, unknown, Body, Query> {
   db_client: SupabaseClient<Database>;
+  user: User;
 }
 
 interface GetUsersQuery {
@@ -31,6 +33,10 @@ interface GetUsersQuery {
 
 interface UserParams {
   uid: UserId;
+}
+
+interface UserReadParams extends UserParams {
+  book_id: Tables<"books">["book_id"];
 }
 
 type AddUserBody = Omit<TablesInsert<"users">, "uid" | "username"> & {
@@ -257,6 +263,84 @@ export const getUserReviews = async (
 
   if (data === undefined) {
     res.status(500).send("Database failure (getting user reviews).");
+    return;
+  }
+
+  res.status(200).json(data);
+};
+
+export const getUserReads = async (
+  req: RequestWithDbClient<UserParams>,
+  res: Response,
+) => {
+  const data = await readsService.getUserReads(req.db_client, req.params.uid);
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (getting current reads).");
+    return;
+  }
+
+  res.status(200).json(data);
+};
+
+export const addUserRead = async (
+  req: RequestWithDbClient<UserParams, { book_id: string }>,
+  res: Response,
+) => {
+  if (req.params.uid !== req.user.id) {
+    res.status(403).send("You can only update your own current reads.");
+    return;
+  }
+
+  if (
+    typeof req.body.book_id !== "string" ||
+    Object.keys(req.body).some((key) => key !== "book_id")
+  ) {
+    res.status(400).send("Bad request. 'book_id' is required.");
+    return;
+  }
+
+  const data = await readsService.addUserRead(
+    req.db_client,
+    req.params.uid,
+    req.body.book_id,
+  );
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (adding current read).");
+    return;
+  }
+
+  if (data.length === 0) {
+    res.status(409).send("This book is already in your current reads.");
+    return;
+  }
+
+  res.status(200).json(data);
+};
+
+export const deleteUserRead = async (
+  req: RequestWithDbClient<UserReadParams>,
+  res: Response,
+) => {
+  if (req.params.uid !== req.user.id) {
+    res.status(403).send("You can only update your own current reads.");
+    return;
+  }
+
+  const data = await readsService.deleteUserRead(
+    req.db_client,
+    req.params.uid,
+    req.params.book_id,
+  );
+
+  if (data === undefined) {
+    res.status(500).send("Database failure (removing current read).");
+    return;
+  }
+
+  if (data.length === 0) {
+    res.status(404).send("Current read not found.");
     return;
   }
 

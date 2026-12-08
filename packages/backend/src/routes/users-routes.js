@@ -7,8 +7,11 @@ import {
 import {
   addUser,
   addUserPreferences,
+  addUserRead,
   deleteUser,
   deleteUserPreferences,
+  deleteUserRead,
+  getUserReads,
   getUserLoans,
   getUserPreferences,
   getUserReviews,
@@ -31,5 +34,9 @@ router.post("/:uid/preferences", requireAuth, addUserPreferences);
 router.delete("/:uid/preferences", requireAuth, deleteUserPreferences);
 
 router.get("/:uid/reviews", requireAuth, getUserReviews);
+
+router.get("/:uid/reads", requireAuth, getUserReads);
+router.post("/:uid/reads", requireAuth, addUserRead);
+router.delete("/:uid/reads/:book_id", requireAuth, deleteUserRead);
 
 export default router;

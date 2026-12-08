@@ -13,7 +13,17 @@ import cors from "cors";
 
 // Initialize express web application.
 const app = express();
-app.use(cors()); // FOR BROWSER TESTING; REMOVE THIS LINE IN PRODUCTION!!
+const port = process.env.PORT || 8000;
+
+// Let the Expo web app (served by Metro on port 8081) call this API from the
+// browser. Phones and simulators don't need this; browsers do. Add other
+// origins with CORS_ORIGINS, comma-separated, e.g.
+// CORS_ORIGINS=http://localhost:8081,http://192.168.1.20:8081
+const allowedOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:8081")
+  .split(",")
+  .map((origin) => origin.trim());
+app.use(cors({ origin: allowedOrigins }));
+
 app.use(express.json()); // Allow express to parse JSON data.
 app.use(attachAuthContext); // Attach authentication context to each request.
 
@@ -30,7 +40,6 @@ app.use("/loans", loanRoutes);
 app.use("/reviews", reviewRoutes);
 app.use("/users", userRoutes);
 
-const port = process.env.PORT || 8000;
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
 });
