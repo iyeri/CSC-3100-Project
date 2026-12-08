@@ -1,4 +1,4 @@
-import { API_BASE } from "../config";
+import { API_URL } from "../config";
 import { getAccessToken } from "../services/token-storage";
 import { colors } from "../theme";
 
@@ -15,7 +15,7 @@ import { colors } from "../theme";
 // The backend answers 404 when there are no listings, so that resolves to an
 // empty array instead of an error.
 export async function fetchListings() {
-  const url = `${API_BASE}/listings`;
+  const url = `${API_URL}/listings`;
   const headers = { Accept: "application/json" };
   const token = await getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -38,7 +38,7 @@ export async function fetchListings() {
 }
 
 export async function fetchGenres() {
-  const url = `${API_BASE}/genres`;
+  const url = `${API_URL}/genres`;
   let res;
 
   try {

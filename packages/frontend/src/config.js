@@ -8,14 +8,14 @@ import { Platform } from "react-native";
 // so we reuse its host. That makes Expo Go on a phone, the iOS simulator, and
 // the Android emulator all work without extra setup.
 //
-// Set EXPO_PUBLIC_API_BASE to override it, e.g. when using `expo start --tunnel`
+// Set EXPO_PUBLIC_API_URL to override it, e.g. when using `expo start --tunnel`
 // (the tunnel only forwards Metro, not port 8000) or a deployed backend.
 const PORT = 8000;
 
 const devHost = Constants.expoConfig?.hostUri?.split(":")[0];
 
-export const API_BASE =
-  process.env.EXPO_PUBLIC_API_BASE ??
+export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL ??
   (devHost
     ? `http://${devHost}:${PORT}`
     : Platform.OS === "android"
