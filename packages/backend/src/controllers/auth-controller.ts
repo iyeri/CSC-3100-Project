@@ -9,6 +9,9 @@ import type { Database } from "../services/types.ts";
 interface AuthCredentials {
   email: string;
   password: string;
+  username: string;
+  name: string;
+  on_campus: boolean;
 }
 
 interface AuthContext {
@@ -24,8 +27,15 @@ type AuthRequestHandler<Body = unknown> = RequestHandler<
 
 export const signup: AuthRequestHandler<AuthCredentials> = async (req, res) => {
   const { db_client } = req as typeof req & AuthContext;
-  const { email, password } = req.body;
-  const user = await signupWithPassword(db_client, email, password);
+  const { email, password, username, name, on_campus } = req.body;
+  const user = await signupWithPassword(
+    db_client,
+    email,
+    password,
+    username,
+    name,
+    on_campus,
+  );
 
   if (user === undefined) {
     res.status(500).send("Database failure (signing up user).");
