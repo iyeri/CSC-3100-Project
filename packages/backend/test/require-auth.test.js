@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { requireAuth } from "../middlewares/require-auth.js";
+import { requireAuth } from "../src/middlewares/require-auth.js";
 
 function createResponse() {
   return {

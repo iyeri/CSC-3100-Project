@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   isValidNewUser,
   isValidUserUpdate,
-} from "../services/request-validation.js";
+} from "../src/services/request-validation.ts";
 
 test("isValidNewUser accepts required user fields", () => {
   assert.equal(
