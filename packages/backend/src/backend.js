@@ -76,7 +76,14 @@ app.post("/auth/signup", async (req, res) => {
   const name = req.body.name;
   const on_campus = req.body.on_campus;
 
-  const user = await signup(db_client, email, password, username, name, on_campus);
+  const user = await signup(
+    db_client,
+    email,
+    password,
+    username,
+    name,
+    on_campus,
+  );
 
   if (user === undefined) {
     res.status(500).send("Database failure (signing up user).");

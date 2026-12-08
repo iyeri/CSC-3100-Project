@@ -22,7 +22,7 @@ export async function signup(
   password: string,
   username: string,
   name: string,
-  on_campus: boolean
+  on_campus: boolean,
 ) {
   const { data, error } = await supabase.auth.signUp({
     email: email,
@@ -43,11 +43,11 @@ export async function signup(
   }
 
   const user = userService.addUser(supabase, {
-    'uid': data.user.id,
-    'calpoly_email': email,
-    'username': username,
-    'name': name,
-    'on_campus': on_campus,
+    uid: data.user.id,
+    calpoly_email: email,
+    username: username,
+    name: name,
+    on_campus: on_campus,
   });
 
   if (user === undefined) {
