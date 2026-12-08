@@ -13,10 +13,7 @@ export const userKeys = [
   "account_status",
 ];
 
-type NewUserBody = Omit<
-  TablesInsert<"users">,
-  "uid" | "username"
-> & {
+type NewUserBody = Omit<TablesInsert<"users">, "uid" | "username"> & {
   uid?: never;
   username: string;
 };

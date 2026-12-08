@@ -21,11 +21,13 @@ async function getBooks(
   book_id?: Tables<"books">["book_id"],
   title?: NonNullable<Tables<"books">["title"]>,
   author?: NonNullable<Tables<"books">["author"]>,
-  genre?: NonNullable<Tables<"genres">["name"]>
+  genre?: NonNullable<Tables<"genres">["name"]>,
 ) {
   let query = supabase
     .from("book_genres")
-    .select("books!inner(book_id, title, author, description), genres!inner(name)");
+    .select(
+      "books!inner(book_id, title, author, description), genres!inner(name)",
+    );
 
   if (book_id !== undefined) {
     query.eq("books.book_id", book_id);

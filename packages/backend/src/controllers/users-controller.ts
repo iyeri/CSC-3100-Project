@@ -52,13 +52,13 @@ export const getUsers = async (
   req: RequestWithDbClient<Record<string, string>, unknown, GetUsersQuery>,
   res: Response,
 ) => {
-    const data = await userService.getUsers(
-        req.db_client,
-        req.query.uid,
-        req.query.username,
-        req.query.email
-    );
-    res.json(data);
+  const data = await userService.getUsers(
+    req.db_client,
+    req.query.uid,
+    req.query.username,
+    req.query.email,
+  );
+  res.json(data);
 };
 
 export const addUser = async (
@@ -144,7 +144,7 @@ export const updateUser = async (
   }
 
   res.status(200).json(updatedUser);
-}
+};
 
 export const getUserLoans = async (
   req: RequestWithDbClient<UserParams, unknown, { role: string }>,
@@ -189,13 +189,16 @@ export const getUserLoans = async (
   }
 
   res.status(200).json(data);
-}
+};
 
 export const getUserPreferences = async (
   req: RequestWithDbClient<UserParams>,
   res: Response,
 ) => {
-  const genres = await userService.getUserPreferences(req.db_client, req.params.uid);
+  const genres = await userService.getUserPreferences(
+    req.db_client,
+    req.params.uid,
+  );
 
   if (genres === undefined) {
     res.status(500).send("Database failure (getting user preferences).");
@@ -244,7 +247,7 @@ export const deleteUserPreferences = async (
   }
 
   res.status(200).json(data);
-}
+};
 
 export const getUserReviews = async (
   req: RequestWithDbClient<UserParams>,
