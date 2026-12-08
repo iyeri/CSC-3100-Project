@@ -72,8 +72,11 @@ app.post("/auth/signup", async (req, res) => {
   const db_client = req.db_client;
   const email = req.body.email;
   const password = req.body.password;
+  const username = req.body.username;
+  const name = req.body.name;
+  const on_campus = req.body.on_campus;
 
-  const user = await signup(db_client, email, password);
+  const user = await signup(db_client, email, password, username, name, on_campus);
 
   if (user === undefined) {
     res.status(500).send("Database failure (signing up user).");
@@ -600,11 +603,6 @@ app.get("/listings", async (req, res) => {
     return;
   }
 
-  if (data.length === 0) {
-    res.status(404).send("Listing not found.");
-    return;
-  }
-
   res.status(200).json(data);
 });
 
@@ -702,11 +700,6 @@ app.get("/loans", requireAuth, async (req, res) => {
 
   if (data === undefined) {
     res.status(500).send("Database failure (getting loans).");
-    return;
-  }
-
-  if (data.length === 0) {
-    res.status(404).send("Loan not found.");
     return;
   }
 
@@ -843,11 +836,6 @@ app.get("/reviews", requireAuth, async (req, res) => {
 
   if (data === undefined) {
     res.status(500).send("Database failure (getting reviews).");
-    return;
-  }
-
-  if (data.length === 0) {
-    res.status(404).send("Review not found.");
     return;
   }
 
