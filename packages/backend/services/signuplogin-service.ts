@@ -1,5 +1,6 @@
 // signuplogin-service.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
+import userService from "./users-service.ts";
 
 /* signup()
  *
@@ -19,12 +20,15 @@ export async function signup(
   supabase: SupabaseClient,
   email: string,
   password: string,
+  username: string,
+  name: string,
+  on_campus: boolean,
 ) {
   const { data, error } = await supabase.auth.signUp({
     email: email,
     password: password,
     options: {
-      emailRedirectTo: "http://localhost:8000", // Change this to login page.
+      emailRedirectTo: "https://ourlibrary-frontend.vercel.app/", // Change this to login page.
     },
   });
 
@@ -33,7 +37,25 @@ export async function signup(
     return;
   }
 
-  return data.user;
+  if (data.user === undefined || data.user === null) {
+    console.error("Signup Error: Supabase user is undefined.");
+    return;
+  }
+
+  const user = userService.addUser(supabase, {
+    uid: data.user.id,
+    calpoly_email: email,
+    username: username,
+    name: name,
+    on_campus: on_campus,
+  });
+
+  if (user === undefined) {
+    console.error("Database failure (adding user).");
+    return;
+  }
+
+  return user;
 }
 
 /* login()

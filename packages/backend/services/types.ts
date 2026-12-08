@@ -44,6 +44,7 @@ export type Database = {
           book_id: string;
           genre_id: string;
         };
+        ComputedFields: never;
         Insert: {
           book_id: string;
           genre_id: string;
@@ -76,6 +77,7 @@ export type Database = {
           description: string | null;
           title: string | null;
         };
+        ComputedFields: never;
         Insert: {
           author?: string | null;
           book_id?: string;
@@ -93,14 +95,18 @@ export type Database = {
       genres: {
         Row: {
           genre_id: string;
+          index_id: number;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           genre_id?: string;
+          index_id: number;
           name: string;
         };
         Update: {
           genre_id?: string;
+          index_id?: number;
           name?: string;
         };
         Relationships: [];
@@ -111,6 +117,7 @@ export type Database = {
           description: string | null;
           isbn: string;
         };
+        ComputedFields: never;
         Insert: {
           book_id: string;
           description?: string | null;
@@ -140,6 +147,7 @@ export type Database = {
           lender_id: string;
           listing_id: string;
         };
+        ComputedFields: never;
         Insert: {
           availability: string;
           book_id: string;
@@ -182,7 +190,9 @@ export type Database = {
           lender_id: string;
           listing_id: string;
           loan_id: string;
+          status: string | null;
         };
+        ComputedFields: never;
         Insert: {
           borrower_id: string;
           date_lended?: string | null;
@@ -191,6 +201,7 @@ export type Database = {
           lender_id: string;
           listing_id: string;
           loan_id?: string;
+          status?: string | null;
         };
         Update: {
           borrower_id?: string;
@@ -200,6 +211,7 @@ export type Database = {
           lender_id?: string;
           listing_id?: string;
           loan_id?: string;
+          status?: string | null;
         };
         Relationships: [
           {
@@ -235,6 +247,7 @@ export type Database = {
           reviewer_id: string;
           time: string;
         };
+        ComputedFields: never;
         Insert: {
           loan_id: string;
           message: string;
@@ -263,13 +276,38 @@ export type Database = {
           },
         ];
       };
+      user_preferences: {
+        Row: {
+          genre_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          genre_id: string;
+          user_id?: string;
+        };
+        Update: {
+          genre_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_interests_genre_id_fkey";
+            columns: ["genre_id"];
+            isOneToOne: false;
+            referencedRelation: "genres";
+            referencedColumns: ["genre_id"];
+          },
+        ];
+      };
       user_reads: {
         Row: {
           book_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
-          book_id: string;
+          book_id?: string;
           user_id?: string;
         };
         Update: {
@@ -293,29 +331,6 @@ export type Database = {
           },
         ];
       };
-      user_preferences: {
-        Row: {
-          genre_id: string;
-          user_id: string;
-        };
-        Insert: {
-          genre_id: string;
-          user_id?: string;
-        };
-        Update: {
-          genre_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "user_interests_genre_id_fkey";
-            columns: ["genre_id"];
-            isOneToOne: false;
-            referencedRelation: "genres";
-            referencedColumns: ["genre_id"];
-          },
-        ];
-      };
       users: {
         Row: {
           account_status: string | null;
@@ -329,6 +344,7 @@ export type Database = {
           uid: string;
           username: string;
         };
+        ComputedFields: never;
         Insert: {
           account_status?: string | null;
           bio?: string | null;

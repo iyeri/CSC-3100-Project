@@ -2,12 +2,12 @@
 import { apiRequest, ApiError } from "./api-client";
 import { clearAccessToken, storeAccessToken } from "./token-storage";
 
-export async function signup(email, password) {
+export async function signup(email, password, username, name, onCampus) {
   await clearAccessToken(); // Clear any existing token before signing up.
 
   const response = await apiRequest("/auth/signup", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, username, name, onCampus }),
   });
 
   return response;

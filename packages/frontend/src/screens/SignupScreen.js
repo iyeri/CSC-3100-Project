@@ -22,6 +22,9 @@ export default function SignupScreen({ onSwitchToLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [onCampus, setOnCampus] = useState(true);
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(null);
@@ -49,13 +52,21 @@ export default function SignupScreen({ onSwitchToLogin }) {
       setError("Passwords don't match.");
       return;
     }
+    if (!name) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!username) {
+      setError("Please enter a username.");
+      return;
+    }
 
     setError(null);
     setSuccess(null);
     setIsSubmitting(true);
 
     try {
-      await signup(trimmedEmail, password);
+      await signup(trimmedEmail, password, username, name, onCampus);
       setSuccess("Account created! You can now log in.");
     } catch (err) {
       console.error("Signup failed:", err);
@@ -132,6 +143,64 @@ export default function SignupScreen({ onSwitchToLogin }) {
               className={INPUT_CLASS}
             />
           </View>
+
+          <View className="mb-lg">
+            <Text className={LABEL_CLASS}>Name</Text>
+            <TextInput
+              value={name}
+              onChangeText={(value) => {
+                setName(value);
+                clearError();
+              }}
+              placeholder="Enter your name"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoComplete="name"
+              className={INPUT_CLASS}
+            />
+          </View>
+
+          <View className="mb-lg">
+            <Text className={LABEL_CLASS}>Username</Text>
+            <TextInput
+              value={username}
+              onChangeText={(value) => {
+                setUsername(value);
+                clearError();
+              }}
+              placeholder="Enter your username"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoComplete="username"
+              className={INPUT_CLASS}
+            />
+          </View>
+
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: onCampus }}
+            accessibilityLabel="I live on campus"
+            className="flex-row items-center mb-lg"
+            onPress={() => {
+              setOnCampus((value) => !value);
+              clearError();
+            }}
+          >
+            <View
+              className={`h-22 w-22 rounded-sm border items-center justify-center mr-sm ${
+                onCampus
+                  ? "bg-dark-green border-dark-green"
+                  : "bg-white border-divider"
+              }`}
+            >
+              {onCampus ? (
+                <Text className="font-sans-bold text-14 text-white">✓</Text>
+              ) : null}
+            </View>
+            <Text className="font-sans text-14 text-text-primary">
+              I live on campus
+            </Text>
+          </Pressable>
 
           {error ? (
             <Text className="font-sans-medium text-13 text-coral text-center mt-sm mb-xl">
