@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/routes/auth-routes.js"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }
