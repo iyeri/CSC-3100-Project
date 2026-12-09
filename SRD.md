@@ -336,12 +336,14 @@ OurLibrary uses **Supabase (PostgreSQL)**. Supabase Auth stores login accounts; 
 ### 5.3 UML Diagram
 
 [Authentication Diagram](/SRD_images/te6_diagram.jpg)
+[Layered Architecture Diagram](/SRD_images/uml_diagram_ourlibrary.jpg)
 
 ## 6. User Interface
 
 ### 6.1 Wireframes and Mockups
 
-[Figma Designs](/SRD_images/uml_diagram_ourlibrary.jpg)
+[Figma Design Wireframes](https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=7-3&t=Kxl7F8ZpJQEwpyqZ-0)
+[App Moodboard](/SRD_images/figma-moodboard.jpeg)
 
 ## 7. Data Requirements
 
