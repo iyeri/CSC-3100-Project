@@ -43,6 +43,12 @@ export function installFakeBackend({
   books = [],
   bookGenres = [],
   listings = [],
+  // Rows from the users table. GET /listings joins the lender from here.
+  users = [],
+  // user_preferences rows: { user_id, genre_id }.
+  preferences = [],
+  // user_reads rows: { user_id, book_id }.
+  reads = [],
   user = { id: "user-1", email: "student@calpoly.edu" },
   password = "correct-password",
 } = {}) {
@@ -51,6 +57,9 @@ export function installFakeBackend({
     books: [...books],
     bookGenres: [...bookGenres],
     listings: [...listings],
+    users: users.map((row) => ({ ...row })),
+    preferences: [...preferences],
+    reads: [...reads],
   };
   // Lets a test force a route to fail, e.g. failures["POST /listings"] = ...
   const failures = {};
@@ -64,7 +73,9 @@ export function installFakeBackend({
     return auth === `Bearer ${VALID_TOKEN}` ? user : null;
   }
 
-  function route(method, path, options) {
+  const findBook = (bookId) => db.books.find((b) => b.book_id === bookId);
+
+  function route(method, path, options, query) {
     const body = options.body ? JSON.parse(options.body) : undefined;
     const signedIn = currentUser(options);
 
@@ -93,7 +104,11 @@ export function installFakeBackend({
 
     if (method === "POST" && path === "/books") {
       if (!signedIn) return textResponse(401, "Authentication required.");
-      const book = { book_id: `book-${nextId++}`, description: null, ...body };
+      const book = {
+        book_id: `new-book-${nextId++}`,
+        description: null,
+        ...body,
+      };
       db.books.push(book);
       return jsonResponse(200, [book]);
     }
@@ -112,7 +127,7 @@ export function installFakeBackend({
     if (method === "POST" && path === "/listings") {
       if (!signedIn) return textResponse(401, "Authentication required.");
       const listing = {
-        listing_id: `listing-${nextId++}`,
+        listing_id: `new-listing-${nextId++}`,
         condition: null,
         date_posted: "2026-11-16T12:00:00.000Z",
         ...body,
@@ -122,16 +137,90 @@ export function installFakeBackend({
       return jsonResponse(200, [listing]);
     }
 
+    // GET /users?uid=... returns matching rows; like the real route, no match
+    // is a 404.
+    if (method === "GET" && path === "/users") {
+      if (!signedIn) return textResponse(401, "Authentication required.");
+      const uid = query.get("uid");
+      const rows = db.users.filter((row) => !uid || row.uid === uid);
+      if (rows.length === 0) return textResponse(404, "User not found.");
+      return jsonResponse(200, rows);
+    }
+
+    const userPath = path.match(/^\/users\/([^/]+)(\/[^/]+)?(\/[^/]+)?$/);
+    if (userPath) {
+      if (!signedIn) return textResponse(401, "Authentication required.");
+      const [, uid, sub, subId] = userPath;
+
+      if (method === "PATCH" && !sub) {
+        const row = db.users.find((item) => item.uid === uid);
+        if (!row) return textResponse(404, "User not found.");
+        Object.assign(row, body);
+        return jsonResponse(200, [{ ...row }]);
+      }
+
+      if (sub === "/preferences") {
+        if (method === "GET") {
+          return jsonResponse(
+            200,
+            db.preferences.filter((row) => row.user_id === uid),
+          );
+        }
+        if (method === "PUT") {
+          const rows = body.genres.map((genre_id) => ({
+            user_id: uid,
+            genre_id,
+          }));
+          db.preferences.push(...rows);
+          return jsonResponse(200, rows);
+        }
+        if (method === "DELETE") {
+          const removed = query.getAll("genre");
+          db.preferences = db.preferences.filter(
+            (row) => !(row.user_id === uid && removed.includes(row.genre_id)),
+          );
+          return jsonResponse(200, []);
+        }
+      }
+
+      // Same shape as readService: { book_id, books(*) }.
+      if (sub === "/reads") {
+        const withBook = (row) => ({ ...row, books: findBook(row.book_id) });
+        if (method === "GET" && !subId) {
+          return jsonResponse(
+            200,
+            db.reads.filter((row) => row.user_id === uid).map(withBook),
+          );
+        }
+        if (method === "POST" && !subId) {
+          const row = { user_id: uid, book_id: body.book_id };
+          db.reads.push(row);
+          return jsonResponse(200, [withBook(row)]);
+        }
+        if (method === "DELETE" && subId) {
+          const bookId = decodeURIComponent(subId.slice(1));
+          db.reads = db.reads.filter(
+            (row) => !(row.user_id === uid && row.book_id === bookId),
+          );
+          return jsonResponse(200, [{ user_id: uid, book_id: bookId }]);
+        }
+      }
+    }
+
     if (method === "GET" && path === "/listings") {
-      // Same shape as listingService.getListings: each listing with its book
-      // and the book's genre relationships.
-      // Like the real route, an empty result is a 404.
-      if (db.listings.length === 0) {
+      // Same shape as listingService.getListings: each listing with its book,
+      // the book's genre relationships, and the lender (`users`).
+      // Supports ?lender=, like the real route. An empty result is a 404.
+      const lender = query.get("lender");
+      const rows = db.listings.filter(
+        (listing) => !lender || listing.lender_id === lender,
+      );
+      if (rows.length === 0) {
         return textResponse(404, "Listing not found.");
       }
       return jsonResponse(
         200,
-        db.listings.map((listing) => {
+        rows.map((listing) => {
           const book = db.books.find(
             (item) => item.book_id === listing.book_id,
           );
@@ -144,9 +233,18 @@ export function installFakeBackend({
               ),
             }));
 
+          const lenderRow = db.users.find(
+            (item) => item.uid === listing.lender_id,
+          );
           return {
             ...listing,
             books: book ? { ...book, book_genres } : null,
+            users: lenderRow
+              ? {
+                  username: lenderRow.username,
+                  calpoly_email: lenderRow.calpoly_email,
+                }
+              : null,
           };
         }),
       );
@@ -157,7 +255,8 @@ export function installFakeBackend({
 
   const fetchMock = jest.fn(async (url, options = {}) => {
     const method = (options.method ?? "GET").toUpperCase();
-    const path = new URL(url).pathname;
+    const parsedUrl = new URL(url);
+    const path = parsedUrl.pathname;
     const key = `${method} ${path}`;
     requests.push({
       method,
@@ -168,7 +267,7 @@ export function installFakeBackend({
 
     if (failures[key]) return failures[key]();
     if (overrides[key]) return overrides[key]();
-    return route(method, path, options);
+    return route(method, path, options, parsedUrl.searchParams);
   });
 
   global.fetch = fetchMock;

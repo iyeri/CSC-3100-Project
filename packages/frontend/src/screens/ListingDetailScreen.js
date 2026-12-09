@@ -20,6 +20,8 @@ import { colors, fonts, radii, spacing } from "../theme";
 //   - onBack: called when the user taps the back chevron.
 //   - currentUserId: the signed-in user's id. When it matches the listing's
 //     lender, the email and "Request to Borrow" buttons are hidden.
+//   - onOpenProfile: called with the poster's user id when the poster row is
+//     tapped (not offered on your own postings).
 //
 // All actions are stubbed: the mail button pops an Alert with the poster's
 // email and the "Request to Borrow" CTA pops a confirmation. Wire these to
@@ -28,11 +30,14 @@ export default function ListingDetailScreen({
   listing,
   onBack,
   currentUserId,
+  onOpenProfile,
 }) {
   if (!listing) return null;
 
   const isOwnListing =
     Boolean(currentUserId) && listing.postedBy?.uid === currentUserId;
+  const canOpenProfile =
+    !isOwnListing && Boolean(onOpenProfile) && Boolean(listing.postedBy?.uid);
 
   const patternIndex =
     typeof listing.pattern === "number"
@@ -124,7 +129,18 @@ export default function ListingDetailScreen({
 
           <View style={styles.divider} />
 
-          <View style={styles.posterRow}>
+          {/* Tapping the poster opens their profile, except on your own
+              postings. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View ${listing.postedBy.name}'s profile`}
+            disabled={!canOpenProfile}
+            onPress={() => onOpenProfile(listing.postedBy.uid)}
+            style={({ pressed }) => [
+              styles.posterRow,
+              pressed && canOpenProfile && styles.pressed,
+            ]}
+          >
             <View
               style={[
                 styles.posterAvatar,
@@ -136,8 +152,10 @@ export default function ListingDetailScreen({
               </Text>
             </View>
             <Text style={styles.posterName}>{listing.postedBy.name}</Text>
-            <Text style={styles.posterChevron}>›</Text>
-          </View>
+            {canOpenProfile ? (
+              <Text style={styles.posterChevron}>›</Text>
+            ) : null}
+          </Pressable>
         </View>
       </ScrollView>
 

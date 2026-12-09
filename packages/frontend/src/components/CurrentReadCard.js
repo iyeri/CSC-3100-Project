@@ -32,15 +32,18 @@ export function CurrentReadCard({ book, onRemove }) {
         </Text>
       </View>
 
-      <Pressable
-        accessibilityLabel={`Remove ${book.title} from currently reading`}
-        accessibilityRole="button"
-        hitSlop={10}
-        onPress={onRemove}
-        className="w-26 h-26 rounded-13 border border-line items-center justify-center ml-8 self-start active:opacity-[0.58]"
-      >
-        <Text className="text-muted text-11 font-black">✕</Text>
-      </Pressable>
+      {/* Only shown when the card can be removed (the user's own profile). */}
+      {onRemove ? (
+        <Pressable
+          accessibilityLabel={`Remove ${book.title} from currently reading`}
+          accessibilityRole="button"
+          hitSlop={10}
+          onPress={onRemove}
+          className="w-26 h-26 rounded-13 border border-line items-center justify-center ml-8 self-start active:opacity-[0.58]"
+        >
+          <Text className="text-muted text-11 font-black">✕</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

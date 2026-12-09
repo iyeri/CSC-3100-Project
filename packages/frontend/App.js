@@ -42,6 +42,9 @@ export default function App() {
   // The listing the user tapped on the Home tab, or null. Holding the whole
   // object means the detail screen doesn't need to re-fetch it.
   const [selectedListing, setSelectedListing] = useState(null);
+  // Another user's id when their profile is open (from a listing's poster
+  // row), or null. Shown on top of the listing detail view.
+  const [viewedUserId, setViewedUserId] = useState(null);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authScreen, setAuthScreen] = useState("login");
@@ -135,6 +138,7 @@ export default function App() {
     setNeedsGenrePrefs(false);
     setActiveTab("Home");
     setSelectedListing(null);
+    setViewedUserId(null);
   };
 
   const screen = () => {
@@ -158,6 +162,24 @@ export default function App() {
     }
   };
 
+  // Another user's profile, opened from a listing. Back returns to the
+  // listing; tapping one of their books opens that listing instead.
+  if (viewedUserId) {
+    return (
+      <View className="flex-1 bg-canvas">
+        <StatusBar style="dark" />
+        <ProfileScreen
+          userId={viewedUserId}
+          onBack={() => setViewedUserId(null)}
+          onOpenListing={(listing) => {
+            setViewedUserId(null);
+            setSelectedListing(listing);
+          }}
+        />
+      </View>
+    );
+  }
+
   // When a listing is selected, present its detail screen full-bleed over
   // the tabs. No bottom nav on the detail screen to match the Figma mock.
   if (selectedListing) {
@@ -168,6 +190,7 @@ export default function App() {
           listing={selectedListing}
           currentUserId={session.user.id}
           onBack={() => setSelectedListing(null)}
+          onOpenProfile={setViewedUserId}
         />
       </View>
     );

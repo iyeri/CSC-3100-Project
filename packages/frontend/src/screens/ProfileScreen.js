@@ -199,7 +199,10 @@ function EditProfilePanel({
 }
 
 // onOpenListing opens the same detail view as the home page.
-export function ProfileScreen({ userId, onLogout, onOpenListing }) {
+// Pass onBack to show someone else's profile: it adds a back button and hides
+// everything only the owner can do (edit, log out, change current reads).
+export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
+  const isOtherUser = Boolean(onBack);
   const [profile, setProfile] = useState(null);
   const [profileRecord, setProfileRecord] = useState(null);
   const [genres, setGenres] = useState([]);
@@ -381,18 +384,26 @@ export function ProfileScreen({ userId, onLogout, onOpenListing }) {
     }
   };
 
+  const backButton = isOtherUser ? (
+    <HeaderButton accessibilityLabel="Go back" onPress={onBack}>
+      ‹
+    </HeaderButton>
+  ) : null;
+
   if (loadError) {
     return (
-      <SafeAreaView className="flex-1 bg-off-white items-center justify-center px-20">
+      <SafeAreaView className="flex-1 bg-off-white items-center justify-center px-20 gap-16">
         <Text className="text-coral text-center">{loadError}</Text>
+        {backButton}
       </SafeAreaView>
     );
   }
 
   if (!profile) {
     return (
-      <SafeAreaView className="flex-1 bg-off-white items-center justify-center">
+      <SafeAreaView className="flex-1 bg-off-white items-center justify-center gap-16">
         <Text className="text-text-muted">Loading profile…</Text>
+        {backButton}
       </SafeAreaView>
     );
   }
@@ -409,47 +420,52 @@ export function ProfileScreen({ userId, onLogout, onOpenListing }) {
         >
           <View className="w-full max-w-[560px] self-center bg-off-white px-18">
             <View className="relative z-50 h-62 flex-row items-center justify-between border-b border-divider">
-              <Text className="text-dark-green font-serif text-19">
-                OurLibrary
-              </Text>
-              <View className="flex-row items-center gap-8">
-                <View className="relative z-50">
-                  <HeaderButton
-                    accessibilityExpanded={isMenuOpen}
-                    accessibilityLabel="Profile menu"
-                    onPress={() => {
-                      setLogoutError(null);
-                      setIsMenuOpen((open) => !open);
-                    }}
-                  >
-                    •••
-                  </HeaderButton>
-
-                  {isMenuOpen ? (
-                    <View className="absolute right-0 top-42 z-50 w-[180px] rounded-14 border border-divider bg-white p-8 shadow-sm">
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: isLoggingOut }}
-                        disabled={isLoggingOut}
-                        onPress={handleLogout}
-                        className={`h-40 rounded-10 bg-coral items-center justify-center ${
-                          isLoggingOut ? "opacity-50" : "active:opacity-[0.7]"
-                        }`}
-                      >
-                        <Text className="text-white text-12 font-semibold tracking-[0.5px]">
-                          {isLoggingOut ? "LOGGING OUT..." : "LOG OUT"}
-                        </Text>
-                      </Pressable>
-
-                      {logoutError ? (
-                        <Text className="text-coral text-11 leading-15 text-center mt-7">
-                          {logoutError}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
-                </View>
+              <View className="flex-row items-center gap-10">
+                {backButton}
+                <Text className="text-dark-green font-serif text-19">
+                  OurLibrary
+                </Text>
               </View>
+              {isOtherUser ? null : (
+                <View className="flex-row items-center gap-8">
+                  <View className="relative z-50">
+                    <HeaderButton
+                      accessibilityExpanded={isMenuOpen}
+                      accessibilityLabel="Profile menu"
+                      onPress={() => {
+                        setLogoutError(null);
+                        setIsMenuOpen((open) => !open);
+                      }}
+                    >
+                      •••
+                    </HeaderButton>
+
+                    {isMenuOpen ? (
+                      <View className="absolute right-0 top-42 z-50 w-[180px] rounded-14 border border-divider bg-white p-8 shadow-sm">
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: isLoggingOut }}
+                          disabled={isLoggingOut}
+                          onPress={handleLogout}
+                          className={`h-40 rounded-10 bg-coral items-center justify-center ${
+                            isLoggingOut ? "opacity-50" : "active:opacity-[0.7]"
+                          }`}
+                        >
+                          <Text className="text-white text-12 font-semibold tracking-[0.5px]">
+                            {isLoggingOut ? "LOGGING OUT..." : "LOG OUT"}
+                          </Text>
+                        </Pressable>
+
+                        {logoutError ? (
+                          <Text className="text-coral text-11 leading-15 text-center mt-7">
+                            {logoutError}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              )}
             </View>
 
             <View className="items-center pt-30">
@@ -513,20 +529,22 @@ export function ProfileScreen({ userId, onLogout, onOpenListing }) {
               ))}
             </View>
 
-            <View className="mt-22">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Edit profile"
-                onPress={openEditor}
-                className="h-47 bg-dark-green rounded-full items-center justify-center active:opacity-[0.58]"
-              >
-                <Text className="text-white text-12 font-semibold tracking-[0.5px]">
-                  EDIT PROFILE
-                </Text>
-              </Pressable>
-            </View>
+            {isOtherUser ? null : (
+              <View className="mt-22">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit profile"
+                  onPress={openEditor}
+                  className="h-47 bg-dark-green rounded-full items-center justify-center active:opacity-[0.58]"
+                >
+                  <Text className="text-white text-12 font-semibold tracking-[0.5px]">
+                    EDIT PROFILE
+                  </Text>
+                </Pressable>
+              </View>
+            )}
 
-            {isEditing ? (
+            {isEditing && !isOtherUser ? (
               <EditProfilePanel
                 draft={draft}
                 genres={genres}
@@ -572,15 +590,18 @@ export function ProfileScreen({ userId, onLogout, onOpenListing }) {
                     <CurrentReadCard
                       book={book}
                       key={book.id}
-                      onRemove={() => toggleCurrentRead(book)}
+                      onRemove={
+                        isOtherUser ? undefined : () => toggleCurrentRead(book)
+                      }
                     />
                   ))}
                 </ScrollView>
               ) : (
                 <View className="border border-divider rounded-18 bg-white px-14 py-16">
                   <Text className="text-muted text-12 leading-18 text-center">
-                    Nothing on the nightstand. Tap “+ READING” on a book in your
-                    library to add it here.
+                    {isOtherUser
+                      ? "Nothing on the nightstand."
+                      : "Nothing on the nightstand. Tap “+ READING” on a book in your library to add it here."}
                   </Text>
                 </View>
               )}
@@ -606,7 +627,9 @@ export function ProfileScreen({ userId, onLogout, onOpenListing }) {
                   book={book}
                   key={book.id}
                   onPress={() => onOpenListing?.(toListing(book))}
-                  onToggleCurrentRead={() => toggleCurrentRead(book)}
+                  onToggleCurrentRead={
+                    isOtherUser ? undefined : () => toggleCurrentRead(book)
+                  }
                   width={bookWidth}
                 />
               ))}
