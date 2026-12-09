@@ -255,6 +255,18 @@ async function getUserReviews(
   return data;
 }
 
+async function getUserId(supabase: SupabaseClient<Database>) {
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    throw new Error("Not an authenticated user");
+  }
+  return user.id;
+}
+
 /* Export functions as default object.
  * Import within another .js file without curly braces:
  *   import someName from "path-to-this-file/supabase.ts"
@@ -270,4 +282,5 @@ export default {
   addUserPreferences,
   deleteUserPreferences,
   getUserReviews,
+  getUserId,
 };

@@ -60,6 +60,7 @@ export function installFakeBackend({
     users: users.map((row) => ({ ...row })),
     preferences: [...preferences],
     reads: [...reads],
+    loans: [],
   };
   // Lets a test force a route to fail, e.g. failures["POST /listings"] = ...
   const failures = {};
@@ -205,6 +206,17 @@ export function installFakeBackend({
           return jsonResponse(200, [{ user_id: uid, book_id: bookId }]);
         }
       }
+    }
+
+    // Same checks and response as loans-controller addLoan.
+    if (method === "POST" && path === "/loans") {
+      if (!signedIn) return textResponse(401, "Authentication required.");
+      if (!body.listing_id || !body.lender_id || !body.borrower_id) {
+        return textResponse(400, "Bad request.");
+      }
+      const loan = { loan_id: `new-loan-${nextId++}`, ...body };
+      db.loans.push(loan);
+      return jsonResponse(200, [loan]);
     }
 
     if (method === "GET" && path === "/listings") {

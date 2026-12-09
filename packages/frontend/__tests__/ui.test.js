@@ -492,8 +492,10 @@ describe("UI test 4: a user can edit their profile and change their current read
 });
 
 describe("UI test 5: a user can view a detailed book view and can request to borrow", () => {
+  let backend;
+
   beforeEach(async () => {
-    await renderSignedInApp();
+    backend = await renderSignedInApp();
   });
 
   test("on their own posting, the user can only view it", async () => {
@@ -526,6 +528,16 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
       "Borrow request sent",
       'Asked alex to borrow "The Hobbit" for 1 Token.',
     );
+
+    // A pending loan request was saved for this posting.
+    expect(backend.db.loans).toEqual([
+      expect.objectContaining({
+        listing_id: "listing-1",
+        lender_id: "user-2",
+        borrower_id: "user-1",
+        status: "pending",
+      }),
+    ]);
   });
 
   test.todo(
