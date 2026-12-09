@@ -23,12 +23,9 @@ export async function getBooks(userId) {
   }
 
   try {
-    return await apiRequest(
-      `/listings?lender=${encodeURIComponent(userId)}`,
-      {
-        method: "GET",
-      },
-    );
+    return await apiRequest(`/listings?lender=${encodeURIComponent(userId)}`, {
+      method: "GET",
+    });
   } catch (error) {
     // The listings endpoint uses 404 to represent an empty result set.
     if (error instanceof ApiError && error.status === 404) return [];
