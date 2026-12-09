@@ -192,6 +192,21 @@ describe("UI test 1: a user opens a book posting to see its details", () => {
     expect(screen.getByText("Like New")).toBeOnTheScreen();
   });
 
+  test("a profile with no postings displays zero books after a 404", async () => {
+    await renderSignedInApp({
+      books: BOOKS,
+      bookGenres: BOOK_GENRES,
+      listings: LISTINGS,
+    });
+    await goToTab("Profile");
+
+    expect(await screen.findByText("@sam")).toBeOnTheScreen();
+    expect(screen.getByText("0")).toBeOnTheScreen();
+    expect(screen.getByText("books")).toBeOnTheScreen();
+    expect(screen.queryByText("Listing not found.")).toBeNull();
+    expect(screen.queryByHintText("View Beloved by Toni Morrison")).toBeNull();
+  });
+
   test("the Loans tab opens the user's loans page", async () => {
     await renderSignedInApp();
     await goToTab("Loans");

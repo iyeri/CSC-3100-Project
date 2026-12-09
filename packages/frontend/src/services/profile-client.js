@@ -22,9 +22,18 @@ export async function getBooks(userId) {
     throw new Error("User ID is required to fetch books.");
   }
 
-  return apiRequest(`/listings?lender=${encodeURIComponent(userId)}`, {
-    method: "GET",
-  });
+  try {
+    return await apiRequest(
+      `/listings?lender=${encodeURIComponent(userId)}`,
+      {
+        method: "GET",
+      },
+    );
+  } catch (error) {
+    // The listings endpoint uses 404 to represent an empty result set.
+    if (error instanceof ApiError && error.status === 404) return [];
+    throw error;
+  }
 }
 
 export async function getReviews(userId) {
