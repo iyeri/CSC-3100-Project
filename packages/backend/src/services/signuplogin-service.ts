@@ -1,6 +1,7 @@
 // signuplogin-service.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 import userService from "./users-service.ts";
+import { STARTING_CREDITS } from "./loan-rules.ts";
 
 /* signup()
  *
@@ -48,6 +49,7 @@ export async function signup(
     username: username,
     name: name,
     on_campus: on_campus,
+    credit_balance: STARTING_CREDITS,
   });
 
   if (user === undefined) {

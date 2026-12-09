@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -12,15 +11,24 @@ import {
 } from "react-native";
 
 import {
+  cleanStatus,
+  confirmReturn,
   getLoans,
   handleLoanRequest,
-  requestReturn,
-  handleReturnRequest,
   deleteLoanRequest,
+  isOverdue,
   LOAN_STATUS,
 } from "../services/loans-client";
+import { confirmAction, notify } from "../utils/dialogs";
 
-export default function LoansScreen({ currentUserId, userId, user }) {
+// onCreditsChanged: called after an action that can change credits (approving
+// takes one from the borrower; a return gives it back).
+export default function LoansScreen({
+  currentUserId,
+  userId,
+  user,
+  onCreditsChanged,
+}) {
   const signedInUserId = currentUserId ?? userId ?? user?.uid ?? user?.id;
 
   const [loans, setLoans] = useState([]);
@@ -59,25 +67,19 @@ export default function LoansScreen({ currentUserId, userId, user }) {
     loadLoans();
   };
 
-  // Run a loan action and reload the screen
-  const performAction = (message, action) => {
-    Alert.alert("Confirm Action", message, [
-      {
-        text: "Cancel",
-        style: "cancel",
-      },
-      {
-        text: "Confirm",
-        onPress: async () => {
-          try {
-            await action();
-            await loadLoans();
-          } catch (err) {
-            Alert.alert("Error", err.message || "Something went wrong.");
-          }
-        },
-      },
-    ]);
+  // Ask to confirm, run a loan action, then reload the screen. Uses
+  // confirmAction so it also works in the browser.
+  const performAction = async (message, action) => {
+    const confirmed = await confirmAction("Confirm Action", message);
+    if (!confirmed) return;
+
+    try {
+      await action();
+      await loadLoans();
+      onCreditsChanged?.();
+    } catch (err) {
+      notify("Error", err.message || "Something went wrong.");
+    }
   };
 
   // Cancel an outgoing pending request
@@ -104,31 +106,14 @@ export default function LoansScreen({ currentUserId, userId, user }) {
     );
   };
 
-  // Borrower requests to return a book
-  const makeReturnRequest = (loan) => {
-    performAction("Request to return this book?", () =>
-      requestReturn({
-        loan_id: loan.loan_id,
-        userId: signedInUserId,
-        borrower: loan.borrower_id,
-        status: loan.status,
-      }),
-    );
-  };
-
-  // Lender confirms or rejects a return request
-  const respondToReturn = (loan, verdict) => {
-    const message =
-      verdict === "accept"
-        ? "Confirm that this book has been returned?"
-        : "Keep this loan active?";
-
-    performAction(message, () =>
-      handleReturnRequest({
+  // Lender confirms the borrower gave the book back. The loan closes and the
+  // book becomes available again.
+  const markReturned = (loan) => {
+    performAction("Did the borrower return the book?", () =>
+      confirmReturn({
         loan_id: loan.loan_id,
         userId: signedInUserId,
         lender: loan.lender_id,
-        verdict,
       }),
     );
   };
@@ -147,21 +132,21 @@ export default function LoansScreen({ currentUserId, userId, user }) {
 
   // Organize loans by status
   const pendingLoans = displayedLoans.filter(
-    (loan) => loan.status === LOAN_STATUS.PENDING,
+    (loan) => cleanStatus(loan.status) === LOAN_STATUS.PENDING,
   );
 
   const activeLoans = displayedLoans.filter(
     (loan) =>
-      loan.status === LOAN_STATUS.ACTIVE ||
-      loan.status === LOAN_STATUS.RETURN_REQUESTED,
+      cleanStatus(loan.status) === LOAN_STATUS.ACTIVE ||
+      cleanStatus(loan.status) === LOAN_STATUS.RETURN_REQUESTED,
   );
 
   const closedLoans = displayedLoans.filter(
-    (loan) => loan.status === LOAN_STATUS.CLOSED,
+    (loan) => cleanStatus(loan.status) === LOAN_STATUS.CLOSED,
   );
 
   const declinedLoans = displayedLoans.filter(
-    (loan) => loan.status === LOAN_STATUS.DECLINED,
+    (loan) => cleanStatus(loan.status) === LOAN_STATUS.DECLINED,
   );
 
   if (!signedInUserId) {
@@ -268,9 +253,7 @@ export default function LoansScreen({ currentUserId, userId, user }) {
                   key={loan.loan_id}
                   loan={loan}
                   isOutgoing={selectedTab === "outgoing"}
-                  onReturn={() => makeReturnRequest(loan)}
-                  onConfirmReturn={() => respondToReturn(loan, "accept")}
-                  onKeepActive={() => respondToReturn(loan, "decline")}
+                  onMarkReturned={() => markReturned(loan)}
                 />
               ))
             )}
@@ -285,7 +268,11 @@ export default function LoansScreen({ currentUserId, userId, user }) {
             <EmptyMessage text="No closed loans yet" />
           ) : (
             closedLoans.map((loan) => (
-              <LoanCard key={loan.loan_id} loan={loan} />
+              <LoanCard
+                key={loan.loan_id}
+                loan={loan}
+                isOutgoing={selectedTab === "outgoing"}
+              />
             ))
           )}
         </View>
@@ -298,7 +285,11 @@ export default function LoansScreen({ currentUserId, userId, user }) {
             <EmptyMessage text="No declined requests" />
           ) : (
             declinedLoans.map((loan) => (
-              <LoanCard key={loan.loan_id} loan={loan} />
+              <LoanCard
+                key={loan.loan_id}
+                loan={loan}
+                isOutgoing={selectedTab === "outgoing"}
+              />
             ))
           )}
         </View>
@@ -314,9 +305,7 @@ function LoanCard({
   onCancel,
   onAccept,
   onDecline,
-  onReturn,
-  onConfirmReturn,
-  onKeepActive,
+  onMarkReturned,
 }) {
   const listing = loan.listing ?? loan.listings ?? {};
   const book = listing.book ?? listing.books ?? loan.book ?? loan.books ?? {};
@@ -326,19 +315,39 @@ function LoanCard({
   const author =
     book.author ?? listing.author ?? loan.author ?? "Unknown Author";
 
-  const otherPerson = isOutgoing
-    ? (loan.lender?.name ?? loan.lender_name ?? "Lender")
-    : (loan.borrower?.name ?? loan.borrower_name ?? "Borrower");
+  // The other person on the loan: the lender if you're borrowing, the
+  // borrower if you're lending.
+  const other = (isOutgoing ? loan.lender : loan.borrower) ?? {};
+  const otherPerson =
+    other.name ||
+    other.username ||
+    (isOutgoing ? loan.lender_name : loan.borrower_name) ||
+    (isOutgoing ? "Lender" : "Borrower");
 
-  const statusLabel = loan.status
-    ?.replaceAll("_", " ")
-    ?.replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const status = cleanStatus(loan.status);
+  const isActive =
+    status === LOAN_STATUS.ACTIVE || status === LOAN_STATUS.RETURN_REQUESTED;
+  const overdue = isActive && isOverdue(loan);
+
+  const statusLabel = status
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   return (
     <View style={styles.loanCard}>
       <View style={styles.bookCover}>
         <Text style={styles.bookInitial}>{title.charAt(0).toUpperCase()}</Text>
+        {/* Red "!" on the borrower's card once the two weeks are up. */}
+        {overdue && isOutgoing ? (
+          <View accessibilityLabel="Overdue" style={styles.overdueBadge}>
+            <Text style={styles.overdueBadgeText}>!</Text>
+          </View>
+        ) : null}
       </View>
+
+      <Text style={styles.directionTag}>
+        {isOutgoing ? "OUTGOING" : "INCOMING"}
+      </Text>
 
       <Text style={styles.bookTitle} numberOfLines={2}>
         {title}
@@ -352,10 +361,21 @@ function LoanCard({
         {isOutgoing ? "Lender" : "Borrower"}: {otherPerson}
       </Text>
 
+      {/* Emails are shared once the request is approved. */}
+      {isActive && other.calpoly_email ? (
+        <Text style={styles.emailText} numberOfLines={1}>
+          {other.calpoly_email}
+        </Text>
+      ) : null}
+
       <Text style={styles.statusText}>{statusLabel}</Text>
 
+      {overdue && isOutgoing ? (
+        <Text style={styles.overdueText}>You must return the book now.</Text>
+      ) : null}
+
       {/* Pending actions */}
-      {loan.status === LOAN_STATUS.PENDING &&
+      {status === LOAN_STATUS.PENDING &&
         (isOutgoing ? (
           <ActionButton label="Cancel Request" onPress={onCancel} secondary />
         ) : (
@@ -365,26 +385,13 @@ function LoanCard({
           </>
         ))}
 
-      {/* Active actions */}
-      {loan.status === LOAN_STATUS.ACTIVE && isOutgoing && (
-        <ActionButton label="Request Return" onPress={onReturn} />
-      )}
-
-      {loan.status === LOAN_STATUS.RETURN_REQUESTED &&
-        (isOutgoing ? (
-          <Text style={styles.waitingText}>
-            Waiting for lender to confirm return
-          </Text>
-        ) : (
-          <>
-            <ActionButton label="Confirm Return" onPress={onConfirmReturn} />
-            <ActionButton
-              label="Keep Active"
-              onPress={onKeepActive}
-              secondary
-            />
-          </>
-        ))}
+      {/* Active: only the lender can confirm the book came back. */}
+      {isActive && !isOutgoing ? (
+        <ActionButton
+          label="✓ Did the borrower return the book?"
+          onPress={onMarkReturned}
+        />
+      ) : null}
     </View>
   );
 }
@@ -402,6 +409,7 @@ function EmptyMessage({ text }) {
 function ActionButton({ label, onPress, secondary }) {
   return (
     <Pressable
+      accessibilityRole="button"
       style={[styles.actionButton, secondary && styles.secondaryButton]}
       onPress={onPress}
     >
@@ -579,6 +587,45 @@ const styles = StyleSheet.create({
 
   secondaryButtonText: {
     color: "#315C48",
+  },
+
+  directionTag: {
+    fontSize: 10,
+    fontWeight: "bold",
+    letterSpacing: 0.8,
+    color: "#315C48",
+    marginBottom: 4,
+  },
+
+  emailText: {
+    fontSize: 11,
+    color: "#315C48",
+    marginBottom: 7,
+  },
+
+  overdueBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#B42318",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  overdueBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+
+  overdueText: {
+    fontSize: 11,
+    fontWeight: "bold",
+    color: "#B42318",
+    marginBottom: 8,
   },
 
   waitingText: {

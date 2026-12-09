@@ -1,5 +1,17 @@
 import loanService from "../services/loans-service.ts";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import listingService from "../services/listings-service.ts";
+import userService from "../services/users-service.ts";
+import { adminSupabase } from "../services/client.ts";
+import {
+  borrowerCreditChange,
+  canCancelLoan,
+  canChangeLoanStatus,
+  canMoveLoan,
+  checkLoanRequest,
+  cleanStatus,
+  loanStatusChange,
+} from "../services/loan-rules.ts";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Request, Response } from "express";
 import type {
   Database,
@@ -27,6 +39,7 @@ interface RequestWithDbClient<
   Query = Record<string, never>,
 > extends Request<Params, unknown, Body, Query> {
   db_client: SupabaseClient<Database>;
+  user: User;
 }
 
 interface GetLoansQuery {
@@ -107,7 +120,47 @@ export const addLoan = async (
     return;
   }
 
-  const newLoan = await loanService.addLoan(req.db_client, req.body);
+  // Can this user request this book? (Their own request, someone else's
+  // available book, no open request already, and enough credits.)
+  const [listings, borrowers, existingLoans] = await Promise.all([
+    listingService.getListings(req.db_client, req.body.listing_id),
+    userService.getUsers(req.db_client, req.user.id),
+    loanService.getLoans(
+      req.db_client,
+      undefined,
+      req.body.listing_id,
+      undefined,
+      req.user.id,
+    ),
+  ]);
+
+  if (
+    listings === undefined ||
+    borrowers === undefined ||
+    existingLoans === undefined
+  ) {
+    res.status(500).send("Database failure (checking loan request).");
+    return;
+  }
+
+  const problem = checkLoanRequest({
+    userId: req.user.id,
+    borrowerId: req.body.borrower_id,
+    lenderId: req.body.lender_id,
+    listing: listings[0],
+    creditBalance: borrowers?.[0]?.credit_balance,
+    openLoans: existingLoans,
+  });
+
+  if (problem) {
+    res.status(problem.status).send(problem.message);
+    return;
+  }
+
+  const newLoan = await loanService.addLoan(req.db_client, {
+    ...req.body,
+    status: "pending",
+  });
 
   if (newLoan === undefined) {
     res.status(500).send("Database failure (adding loan).");
@@ -126,8 +179,33 @@ export const deleteLoan = async (
   req: RequestWithDbClient<LoanParams>,
   res: Response,
 ) => {
-  const deletedLoan = await loanService.deleteLoan(
+  const existing = await loanService.getLoans(
     req.db_client,
+    req.params.loan_id,
+  );
+
+  if (existing === undefined) {
+    res.status(500).send("Database failure (getting loan).");
+    return;
+  }
+
+  if (!existing[0]) {
+    res.status(404).send("Loan not found.");
+    return;
+  }
+
+  if (!canCancelLoan(req.user.id, existing[0])) {
+    res
+      .status(403)
+      .send("Only the borrower can cancel a request, and only while pending.");
+    return;
+  }
+
+  // Supabase's row-level security doesn't let the borrower delete the row
+  // (the delete silently matches nothing), so the checked delete uses the
+  // admin client.
+  const deletedLoan = await loanService.deleteLoan(
+    adminSupabase,
     req.params.loan_id,
   );
 
@@ -158,10 +236,70 @@ export const updateLoan = async (
     return;
   }
 
-  const updatedLoan = await loanService.updateLoan(
+  // Loans keep their status after approval, so look the loan up first to
+  // check who may change it and which listing it's for.
+  const existing = await loanService.getLoans(
     req.db_client,
     req.params.loan_id,
-    req.body,
+  );
+
+  if (existing === undefined) {
+    res.status(500).send("Database failure (getting loan).");
+    return;
+  }
+
+  const loan = existing[0];
+
+  if (!loan) {
+    res.status(404).send("Loan not found.");
+    return;
+  }
+
+  const status = req.body.status ?? undefined;
+
+  if (status !== undefined && !canChangeLoanStatus(status, req.user.id, loan)) {
+    res.status(403).send("You can't change the status of this loan.");
+    return;
+  }
+
+  // e.g. pending -> active, active -> closed. Stops a loan being approved or
+  // returned twice, which would move credits twice.
+  if (status !== undefined && !canMoveLoan(loan.status, status)) {
+    res
+      .status(409)
+      .send(`A ${cleanStatus(loan.status)} loan can't become ${status}.`);
+    return;
+  }
+
+  // The borrower pays when the lender approves, and is refunded on return.
+  const creditDelta = borrowerCreditChange(status);
+
+  if (creditDelta < 0) {
+    const balance = await userService.getCredits(loan.borrower_id);
+
+    if (balance === undefined) {
+      res.status(500).send("Database failure (checking credits).");
+      return;
+    }
+
+    if (balance < -creditDelta) {
+      res
+        .status(402)
+        .send("The borrower doesn't have enough credits for this loan.");
+      return;
+    }
+  }
+
+  // Approving sets the lend and due dates; approving or returning also
+  // updates the book's availability.
+  const { loanFields, listingAvailability } = loanStatusChange(status);
+
+  // The checks above decide who may change the loan; row-level security
+  // would otherwise block the lender, so the update uses the admin client.
+  const updatedLoan = await loanService.updateLoan(
+    adminSupabase,
+    req.params.loan_id,
+    { ...req.body, ...loanFields },
   );
 
   if (updatedLoan === undefined) {
@@ -172,6 +310,35 @@ export const updateLoan = async (
   if (updatedLoan.length === 0) {
     res.status(404).send("Loan not found.");
     return;
+  }
+
+  if (listingAvailability) {
+    const updatedListing = await listingService.updateListing(
+      adminSupabase,
+      loan.listing_id,
+      { availability: listingAvailability },
+    );
+
+    if (updatedListing === undefined) {
+      res
+        .status(500)
+        .send("Loan updated, but the book's availability wasn't changed.");
+      return;
+    }
+  }
+
+  if (creditDelta !== 0) {
+    const balance = await userService.changeCredits(
+      loan.borrower_id,
+      creditDelta,
+    );
+
+    if (balance === undefined) {
+      res
+        .status(500)
+        .send("Loan updated, but the borrower's credits weren't changed.");
+      return;
+    }
   }
 
   res.status(200).json(updatedLoan);

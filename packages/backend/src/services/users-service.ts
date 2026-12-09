@@ -1,6 +1,7 @@
 // users-service.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables, TablesInsert, TablesUpdate } from "./types.ts";
+import { adminSupabase } from "./client.ts";
 
 /* getUsers()
  *
@@ -115,6 +116,72 @@ async function deleteUser(
  * Output:
  * An array containing the updated user.
  */
+/* changeCredits()
+ *
+ * Input:
+ * uid, delta (e.g. -1 to take a credit, 1 to give one back)
+ *
+ * Output:
+ * The user's new credit balance. Never goes below 0.
+ *
+ * On error, returns undefined.
+ *
+ * Notes:
+ * Uses the admin client because one user (the lender) changes another
+ * user's (the borrower's) balance, which RLS doesn't allow. Only call this
+ * after the route has checked the request is allowed.
+ */
+async function changeCredits(uid: Tables<"users">["uid"], delta: number) {
+  const { data: rows, error: readError } = await adminSupabase
+    .from("users")
+    .select("credit_balance")
+    .eq("uid", uid);
+
+  if (readError || !rows || rows.length === 0) {
+    console.error(readError ?? `changeCredits: user ${uid} not found.`);
+    return;
+  }
+
+  const balance = Math.max(0, (rows[0].credit_balance ?? 0) + delta);
+
+  const { error } = await adminSupabase
+    .from("users")
+    .update({ credit_balance: balance })
+    .eq("uid", uid);
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  return balance;
+}
+
+/* getCredits()
+ *
+ * Input:
+ * uid
+ *
+ * Output:
+ * The user's credit balance, read with the admin client so the lender can
+ * check the borrower can still pay before approving.
+ *
+ * On error, returns undefined.
+ */
+async function getCredits(uid: Tables<"users">["uid"]) {
+  const { data, error } = await adminSupabase
+    .from("users")
+    .select("credit_balance")
+    .eq("uid", uid);
+
+  if (error || !data || data.length === 0) {
+    console.error(error ?? `getCredits: user ${uid} not found.`);
+    return;
+  }
+
+  return data[0].credit_balance ?? 0;
+}
+
 async function updateUser(
   supabase: SupabaseClient<Database>,
   uid: Tables<"users">["uid"],
@@ -283,4 +350,6 @@ export default {
   deleteUserPreferences,
   getUserReviews,
   getUserId,
+  changeCredits,
+  getCredits,
 };

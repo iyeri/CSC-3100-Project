@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { useFonts } from "expo-font";
@@ -15,16 +15,19 @@ import {
 } from "@expo-google-fonts/dm-sans";
 
 import { BottomNav } from "./src/components/BottomNav";
+import { DialogHost } from "./src/components/DialogHost";
 import { AddScreen } from "./src/screens/AddScreen";
 import { BrowseScreen } from "./src/screens/BrowseScreen";
 import ListingsScreen from "./src/screens/ListingsScreen";
 import ListingDetailScreen from "./src/screens/ListingDetailScreen";
+import LoansScreen from "./src/screens/LoansScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
 import GenrePreferencesScreen from "./src/screens/GenrePreferencesScreen";
 
 import { restoreSession, logout } from "./src/services/auth-client";
+import { getProfile } from "./src/services/profile-client";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +48,10 @@ export default function App() {
   // Another user's id when their profile is open (from a listing's poster
   // row), or null. Shown on top of the listing detail view.
   const [viewedUserId, setViewedUserId] = useState(null);
+  // The signed-in user's credit balance, shown in the credits badges. null
+  // until it loads. Refreshed whenever the user moves around the app, since
+  // the lender approving or a return changes it.
+  const [credits, setCredits] = useState(null);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authScreen, setAuthScreen] = useState("login");
@@ -58,6 +65,23 @@ export default function App() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded, fontError]);
+
+  const userId = session?.user?.id;
+
+  const refreshCredits = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const user = await getProfile(userId);
+      setCredits(user.credit_balance ?? 0);
+    } catch (error) {
+      console.error("Failed to load credits:", error);
+    }
+  }, [userId]);
+
+  // Reload the balance on sign-in and each time the screen changes.
+  useEffect(() => {
+    refreshCredits();
+  }, [refreshCredits, activeTab, selectedListing, viewedUserId]);
 
   useEffect(() => {
     let active = true;
@@ -101,6 +125,7 @@ export default function App() {
     return (
       <View className="flex-1 bg-canvas">
         <StatusBar style="dark" />
+        <DialogHost />
         {authScreen === "login" ? (
           <LoginScreen
             onAuthed={(info) => {
@@ -120,6 +145,7 @@ export default function App() {
     return (
       <View className="flex-1 bg-canvas">
         <StatusBar style="dark" />
+        <DialogHost />
         <GenrePreferencesScreen
           onComplete={(genres) => {
             // TODO(prefs): persist to Supabase (e.g. user_preferences table).
@@ -139,16 +165,29 @@ export default function App() {
     setActiveTab("Home");
     setSelectedListing(null);
     setViewedUserId(null);
+    setCredits(null);
   };
 
   const screen = () => {
     switch (activeTab) {
       case "Home":
-        return <ListingsScreen onOpenListing={setSelectedListing} />;
+        return (
+          <ListingsScreen
+            onOpenListing={setSelectedListing}
+            credits={credits}
+          />
+        );
       case "Browse":
         return <BrowseScreen onOpenListing={setSelectedListing} />;
       case "Add":
         return <AddScreen />;
+      case "Loans":
+        return (
+          <LoansScreen
+            currentUserId={session.user.id}
+            onCreditsChanged={refreshCredits}
+          />
+        );
       case "Profile":
         return (
           <ProfileScreen
@@ -158,7 +197,12 @@ export default function App() {
           />
         );
       default:
-        return <ListingsScreen onOpenListing={setSelectedListing} />;
+        return (
+          <ListingsScreen
+            onOpenListing={setSelectedListing}
+            credits={credits}
+          />
+        );
     }
   };
 
@@ -168,6 +212,7 @@ export default function App() {
     return (
       <View className="flex-1 bg-canvas">
         <StatusBar style="dark" />
+        <DialogHost />
         <ProfileScreen
           userId={viewedUserId}
           onBack={() => setViewedUserId(null)}
@@ -186,11 +231,14 @@ export default function App() {
     return (
       <View className="flex-1 bg-canvas">
         <StatusBar style="dark" />
+        <DialogHost />
         <ListingDetailScreen
           listing={selectedListing}
           currentUserId={session.user.id}
           onBack={() => setSelectedListing(null)}
           onOpenProfile={setViewedUserId}
+          credits={credits}
+          onLoanRequested={refreshCredits}
         />
       </View>
     );
@@ -199,6 +247,7 @@ export default function App() {
   return (
     <View className="flex-1 bg-canvas">
       <StatusBar style="dark" />
+      <DialogHost />
       <View className="flex-1">{screen()}</View>
       <BottomNav activeTab={activeTab} onNavigate={setActiveTab} />
     </View>

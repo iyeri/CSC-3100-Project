@@ -8,8 +8,6 @@ import {
   within,
 } from "@testing-library/react-native";
 
-import { Alert } from "react-native";
-
 import App from "../App";
 import { BrowseScreen } from "../src/screens/BrowseScreen";
 import {
@@ -69,10 +67,21 @@ const ME = {
   bio: "I like fantasy.",
   on_campus: true,
   date_joined: "2026-01-01",
+  credit_balance: 10,
 };
 const OTHER_USERS = [
-  { uid: "user-2", username: "alex", calpoly_email: "alex@calpoly.edu" },
-  { uid: "user-3", username: "jordan", calpoly_email: "jordan@calpoly.edu" },
+  {
+    uid: "user-2",
+    username: "alex",
+    calpoly_email: "alex@calpoly.edu",
+    credit_balance: 10,
+  },
+  {
+    uid: "user-3",
+    username: "jordan",
+    calpoly_email: "jordan@calpoly.edu",
+    credit_balance: 10,
+  },
 ];
 // A posting by the signed-in user.
 const MY_BOOK = {
@@ -183,8 +192,16 @@ describe("UI test 1: a user opens a book posting to see its details", () => {
     expect(screen.getByText("Like New")).toBeOnTheScreen();
   });
 
+  test("the Loans tab opens the user's loans page", async () => {
+    await renderSignedInApp();
+    await goToTab("Loans");
+
+    expect(await screen.findByText("My Loans")).toBeOnTheScreen();
+    expect(screen.queryByText("Fresh finds")).toBeNull();
+  });
+
   test.todo(
-    "tapping a posting on the loans page shows its detail view (there is no Loans page yet)",
+    "tapping a posting on the loans page shows its detail view (loans don't open a posting yet)",
   );
 
   test("the back button returns to the home page", async () => {
@@ -491,14 +508,56 @@ describe("UI test 4: a user can edit their profile and change their current read
   });
 });
 
-describe("UI test 5: a user can view a detailed book view and can request to borrow", () => {
-  let backend;
-
-  beforeEach(async () => {
-    backend = await renderSignedInApp();
+// Loan rows for the tests below. listing-1 (The Hobbit) is alex's (user-2);
+// listing-3 (Beloved) is the signed-in user's (user-1).
+const DAY = 24 * 60 * 60 * 1000;
+function loanRow(overrides) {
+  return {
+    loan_id: "loan-1",
+    listing_id: "listing-1",
+    lender_id: "user-2",
+    borrower_id: "user-1",
+    status: "pending",
+    date_lended: null,
+    due_date: null,
+    ...overrides,
+  };
+}
+// An approved loan; `daysAgo` is when it was approved (due 14 days later).
+function activeLoan(daysAgo, overrides = {}) {
+  const lent = Date.now() - daysAgo * DAY;
+  return loanRow({
+    status: "active",
+    date_lended: new Date(lent).toISOString(),
+    due_date: new Date(lent + 14 * DAY).toISOString(),
+    ...overrides,
   });
+}
 
+// The in-app pop-up (DialogHost) that's open now.
+async function findDialog() {
+  return screen.findByTestId("app-dialog");
+}
+
+// Presses a button ("Confirm", "Cancel", "OK") in the in-app pop-up.
+async function answerDialog(button) {
+  const dialog = await findDialog();
+  await fireEvent.press(within(dialog).getByRole("button", { name: button }));
+}
+
+async function openHobbit() {
+  await fireEvent.press(
+    await screen.findByHintText("View The Hobbit by J.R.R. Tolkien"),
+  );
+  await screen.findByRole("button", { name: "Go back" });
+}
+
+const loanPosts = (backend) =>
+  backend.requests.filter((r) => r.method === "POST" && r.path === "/loans");
+
+describe("UI test 5: a user can view a detailed book view and can request to borrow", () => {
   test("on their own posting, the user can only view it", async () => {
+    await renderSignedInApp();
     await fireEvent.press(
       await screen.findByHintText("View Beloved by Toni Morrison"),
     );
@@ -511,24 +570,25 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
     expect(screen.queryByLabelText("Email sam")).toBeNull();
   });
 
-  test("on someone else's available posting, the user can request to borrow it", async () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  test("with enough credits, the user can request someone else's available book", async () => {
+    const backend = await renderSignedInApp();
+    await openHobbit();
 
-    await fireEvent.press(
-      await screen.findByHintText("View The Hobbit by J.R.R. Tolkien"),
-    );
+    const request = await screen.findByRole("button", {
+      name: "Request to Borrow (1 Token)",
+    });
+    expect(request).toBeEnabled();
+    await fireEvent.press(request);
 
-    // The poster's username and both actions are shown.
-    expect(await screen.findByText("alex")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Email alex")).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByText("Request to Borrow (1 Token)"));
-
-    expect(alert).toHaveBeenCalledWith(
-      "Borrow request sent",
-      'Asked alex to borrow "The Hobbit" for 1 Token.',
-    );
-
+    const dialog = await findDialog();
+    expect(within(dialog).getByText("Borrow request sent")).toBeOnTheScreen();
+    expect(
+      within(dialog).getByText(
+        'Asked alex to borrow "The Hobbit" for 1 Token.',
+      ),
+    ).toBeOnTheScreen();
+    await answerDialog("OK");
+    expect(screen.queryByTestId("app-dialog")).toBeNull();
     // A pending loan request was saved for this posting.
     expect(backend.db.loans).toEqual([
       expect.objectContaining({
@@ -540,16 +600,105 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
     ]);
   });
 
-  test.todo(
-    "a posting that's lent out can't be requested (the button currently shows for every posting)",
-  );
-  test.todo(
-    "a user without enough credits can't request to borrow (credits aren't checked yet)",
-  );
-  test("on someone else's posting, the user can open the poster's profile", async () => {
+  test("after requesting, it says Requested and can't be requested again", async () => {
+    const backend = await renderSignedInApp();
+    await openHobbit();
     await fireEvent.press(
-      await screen.findByHintText("View The Hobbit by J.R.R. Tolkien"),
+      await screen.findByRole("button", {
+        name: "Request to Borrow (1 Token)",
+      }),
     );
+
+    const requested = await screen.findByRole("button", { name: "Requested" });
+    expect(requested).toBeDisabled();
+    expect(
+      screen.getByText("Request sent. Waiting for alex to approve."),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(requested);
+    expect(loanPosts(backend)).toHaveLength(1);
+  });
+
+  test("a book the user already requested still shows Requested when reopened", async () => {
+    const backend = await renderSignedInApp({ loans: [loanRow()] });
+    await openHobbit();
+
+    expect(
+      await screen.findByRole("button", { name: "Requested" }),
+    ).toBeDisabled();
+    expect(loanPosts(backend)).toHaveLength(0);
+  });
+
+  test("the email button is greyed out until the request is approved", async () => {
+    await renderSignedInApp({ loans: [loanRow()] });
+    await openHobbit();
+    await screen.findByRole("button", { name: "Requested" });
+
+    expect(screen.getByLabelText("Email alex")).toBeDisabled();
+  });
+
+  test("once approved, the user can email the lender", async () => {
+    await renderSignedInApp({ loans: [activeLoan(1)] });
+    await openHobbit();
+
+    expect(
+      await screen.findByRole("button", { name: "Borrowing" }),
+    ).toBeDisabled();
+    const email = screen.getByLabelText("Email alex");
+    expect(email).toBeEnabled();
+
+    await fireEvent.press(email);
+    const dialog = await findDialog();
+    expect(within(dialog).getByText("alex")).toBeOnTheScreen();
+    expect(within(dialog).getByText("alex@calpoly.edu")).toBeOnTheScreen();
+  });
+
+  test("a user without enough credits can't request to borrow", async () => {
+    const backend = await renderSignedInApp({
+      users: [{ ...ME, credit_balance: 0 }, ...OTHER_USERS],
+    });
+    await openHobbit();
+
+    const button = await screen.findByRole("button", {
+      name: "Not enough credits",
+    });
+    expect(button).toBeDisabled();
+    expect(
+      screen.getByText("You need 1 credit to borrow this book."),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(button);
+    expect(loanPosts(backend)).toHaveLength(0);
+  });
+
+  test("a book that's lent out can't be requested", async () => {
+    const backend = await renderSignedInApp();
+    await fireEvent.press(
+      await screen.findByHintText("View Dune by Frank Herbert"),
+    );
+
+    const button = await screen.findByRole("button", {
+      name: "Currently lent out",
+    });
+    expect(button).toBeDisabled();
+    await fireEvent.press(button);
+    expect(loanPosts(backend)).toHaveLength(0);
+  });
+
+  test("after a declined request, the user can ask again", async () => {
+    await renderSignedInApp({ loans: [loanRow({ status: "declined" })] });
+    await openHobbit();
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Request to Borrow (1 Token)",
+      }),
+    ).toBeEnabled();
+  });
+
+  test("on someone else's posting, the user can open the poster's profile", async () => {
+    await renderSignedInApp();
+    await openHobbit();
     await fireEvent.press(await screen.findByLabelText("View alex's profile"));
 
     // The poster's profile shows their postings, but nothing only the
@@ -570,6 +719,7 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
   });
 
   test("on their own posting, tapping the poster doesn't open a profile", async () => {
+    await renderSignedInApp();
     await fireEvent.press(
       await screen.findByHintText("View Beloved by Toni Morrison"),
     );
@@ -577,5 +727,375 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
 
     expect(screen.getByLabelText("Go back")).toBeOnTheScreen();
     expect(screen.queryByText("@sam")).toBeNull();
+  });
+});
+
+describe("UI test 6: a user manages their loans on the Loans page", () => {
+  test("a new request shows on the Loans page as an outgoing, pending loan", async () => {
+    await renderSignedInApp();
+    await openHobbit();
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: "Request to Borrow (1 Token)",
+      }),
+    );
+    await screen.findByRole("button", { name: "Requested" });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Go back" }));
+    await goToTab("Loans");
+
+    expect(await screen.findByText("OUTGOING")).toBeOnTheScreen();
+    expect(screen.getByText("The Hobbit")).toBeOnTheScreen();
+    expect(screen.getByText("Lender: alex")).toBeOnTheScreen();
+    // Once as the column heading, once as the card's status.
+    expect(screen.getAllByText("Pending")).toHaveLength(2);
+    expect(screen.getByText("No active loans")).toBeOnTheScreen();
+    // No email until the lender approves.
+    expect(screen.queryByText("alex@calpoly.edu")).toBeNull();
+  });
+
+  test("when the lender approves, it's active with the borrower's email and the book is marked LENT", async () => {
+    const backend = await renderSignedInApp({
+      loans: [
+        loanRow({
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+
+    expect(await screen.findByText("INCOMING")).toBeOnTheScreen();
+    expect(screen.queryByText("alex@calpoly.edu")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Accept" }));
+    await answerDialog("Confirm");
+
+    // Now in Active loans, with the borrower's email.
+    expect(await screen.findByText("alex@calpoly.edu")).toBeOnTheScreen();
+    // Once as the column heading, once as the card's status.
+    expect(screen.getAllByText("Active")).toHaveLength(2);
+    expect(screen.getByText("No pending loans")).toBeOnTheScreen();
+    expect(backend.db.loans[0].status).toBe("active");
+    expect(backend.db.listings[2].availability).toBe("lent");
+
+    // The book shows as LENT on the home page.
+    await goToTab("Home");
+    const card = await screen.findByHintText("View Beloved by Toni Morrison");
+    expect(within(card).getByText("LENT")).toBeOnTheScreen();
+  });
+
+  test("the borrower sees the approved loan in Active with the lender's email", async () => {
+    await renderSignedInApp({ loans: [activeLoan(3)] });
+    await goToTab("Loans");
+
+    expect(await screen.findByText("alex@calpoly.edu")).toBeOnTheScreen();
+    // Once as the column heading, once as the card's status.
+    expect(screen.getAllByText("Active")).toHaveLength(2);
+    expect(screen.getByText("OUTGOING")).toBeOnTheScreen();
+    // Not due yet, and the borrower can't mark it returned themselves.
+    expect(screen.queryByText("You must return the book now.")).toBeNull();
+    expect(screen.queryByLabelText("Overdue")).toBeNull();
+    expect(
+      screen.queryByText("✓ Did the borrower return the book?"),
+    ).toBeNull();
+  });
+
+  test("after 2 weeks, the borrower is told to return the book, with a red !", async () => {
+    await renderSignedInApp({ loans: [activeLoan(15)] });
+    await goToTab("Loans");
+
+    expect(
+      await screen.findByText("You must return the book now."),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText("Overdue")).toBeOnTheScreen();
+    expect(screen.getByText("!")).toBeOnTheScreen();
+  });
+
+  test("the lender doesn't see the borrower's return warning", async () => {
+    await renderSignedInApp({
+      loans: [
+        activeLoan(15, {
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+
+    expect(await screen.findByText("alex@calpoly.edu")).toBeOnTheScreen();
+    expect(screen.queryByText("You must return the book now.")).toBeNull();
+  });
+
+  test("when the lender confirms the return, the loan closes and the book is available again", async () => {
+    const backend = await renderSignedInApp({
+      listings: [...LISTINGS, { ...MY_LISTING, availability: "lent" }],
+      loans: [
+        activeLoan(15, {
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+
+    await fireEvent.press(
+      await screen.findByText("✓ Did the borrower return the book?"),
+    );
+    await answerDialog("Confirm");
+
+    // Gone from Active, listed under Closed Loans.
+    expect(await screen.findByText("No active loans")).toBeOnTheScreen();
+    expect(screen.getByText("Closed")).toBeOnTheScreen();
+    expect(screen.queryByText("alex@calpoly.edu")).toBeNull();
+    expect(backend.db.loans[0].status).toBe("closed");
+    expect(backend.db.listings[2].availability).toBe("available");
+
+    await goToTab("Home");
+    const card = await screen.findByHintText("View Beloved by Toni Morrison");
+    expect(within(card).getByText("AVAILABLE")).toBeOnTheScreen();
+  });
+
+  test("a returned book is gone from the borrower's active loans too", async () => {
+    await renderSignedInApp({
+      loans: [activeLoan(15, { status: "closed" })],
+    });
+    await goToTab("Loans");
+
+    expect(await screen.findByText("No active loans")).toBeOnTheScreen();
+    expect(screen.getByText("Closed")).toBeOnTheScreen();
+    expect(screen.queryByText("You must return the book now.")).toBeNull();
+  });
+
+  test("the borrower can cancel an outgoing request", async () => {
+    const backend = await renderSignedInApp({ loans: [loanRow()] });
+    await goToTab("Loans");
+
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Cancel Request" }),
+    );
+    await answerDialog("Confirm");
+
+    expect(await screen.findByText("No pending loans")).toBeOnTheScreen();
+    expect(screen.queryByText("The Hobbit")).toBeNull();
+    expect(backend.db.loans).toEqual([]);
+  });
+
+  test("choosing Cancel in the confirmation keeps the request", async () => {
+    const backend = await renderSignedInApp({ loans: [loanRow()] });
+    await goToTab("Loans");
+
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Cancel Request" }),
+    );
+    await answerDialog("Cancel");
+
+    expect(screen.getByText("The Hobbit")).toBeOnTheScreen();
+    expect(backend.db.loans).toHaveLength(1);
+  });
+
+  test("after cancelling, the user can request the book again", async () => {
+    await renderSignedInApp({ loans: [loanRow()] });
+    await goToTab("Loans");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Cancel Request" }),
+    );
+    await answerDialog("Confirm");
+    await screen.findByText("No pending loans");
+
+    await goToTab("Home");
+    await openHobbit();
+    expect(
+      await screen.findByRole("button", {
+        name: "Request to Borrow (1 Token)",
+      }),
+    ).toBeEnabled();
+  });
+
+  test("when the lender declines, the request moves to Declined Requests", async () => {
+    const backend = await renderSignedInApp({
+      loans: [
+        loanRow({
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Decline" }));
+    await answerDialog("Confirm");
+
+    expect(await screen.findByText("Declined")).toBeOnTheScreen();
+    expect(screen.getByText("No pending loans")).toBeOnTheScreen();
+    expect(screen.getByText("No active loans")).toBeOnTheScreen();
+    expect(screen.queryByText("No declined requests")).toBeNull();
+    // Declining doesn't share emails, lend the book, or move credits.
+    expect(screen.queryByText("alex@calpoly.edu")).toBeNull();
+    expect(backend.db.loans[0].status).toBe("declined");
+    expect(backend.db.listings[2].availability).toBe("available");
+    expect(backend.db.users[1].credit_balance).toBe(10);
+  });
+
+  test("the confirmation is shown inside the app, not as a browser pop-up", async () => {
+    await renderSignedInApp({ loans: [loanRow()] });
+    const browserConfirm = jest.fn(() => true);
+    globalThis.confirm = browserConfirm;
+    try {
+      await goToTab("Loans");
+      await fireEvent.press(
+        await screen.findByRole("button", { name: "Cancel Request" }),
+      );
+
+      const dialog = await findDialog();
+      expect(within(dialog).getByText("Confirm Action")).toBeOnTheScreen();
+      expect(
+        within(dialog).getByText(
+          "Are you sure you want to cancel this request?",
+        ),
+      ).toBeOnTheScreen();
+      expect(browserConfirm).not.toHaveBeenCalled();
+    } finally {
+      delete globalThis.confirm;
+    }
+  });
+
+  test("a user with no loans sees empty sections, not an error", async () => {
+    await renderSignedInApp();
+    await goToTab("Loans");
+
+    expect(await screen.findByText("No pending loans")).toBeOnTheScreen();
+    expect(screen.queryByText("Loan not found.")).toBeNull();
+  });
+});
+
+describe("UI test 7: a user's credits go down when borrowing and back up on return", () => {
+  // The credits badge, wherever it's shown.
+  const badge = () => within(screen.getByLabelText("Your credits"));
+
+  test("the home page shows the user's credit balance", async () => {
+    await renderSignedInApp();
+
+    expect(await screen.findByText("10 credits")).toBeOnTheScreen();
+  });
+
+  test("the book detail view shows the same balance", async () => {
+    await renderSignedInApp();
+    await screen.findByText("10 credits");
+    await openHobbit();
+
+    expect(screen.getByText("10 credits")).toBeOnTheScreen();
+  });
+
+  test("requesting a book doesn't take a credit until it's approved", async () => {
+    const backend = await renderSignedInApp();
+    await openHobbit();
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: "Request to Borrow (1 Token)",
+      }),
+    );
+    await screen.findByRole("button", { name: "Requested" });
+
+    expect(backend.db.users[0].credit_balance).toBe(10);
+    expect(screen.getByText("10 credits")).toBeOnTheScreen();
+  });
+
+  test("when the lender approves, the borrower loses a credit", async () => {
+    const backend = await renderSignedInApp({
+      loans: [
+        loanRow({
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+    await fireEvent.press(screen.getByRole("button", { name: "Accept" }));
+    await answerDialog("Confirm");
+    await screen.findByText("alex@calpoly.edu");
+
+    // alex (the borrower) paid; the lender's balance is unchanged.
+    expect(backend.db.users[1].credit_balance).toBe(9);
+    expect(backend.db.users[0].credit_balance).toBe(10);
+  });
+
+  test("when the book is returned, the borrower gets the credit back", async () => {
+    const backend = await renderSignedInApp({
+      users: [ME, { ...OTHER_USERS[0], credit_balance: 9 }, OTHER_USERS[1]],
+      listings: [...LISTINGS, { ...MY_LISTING, availability: "lent" }],
+      loans: [
+        activeLoan(15, {
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+    await fireEvent.press(
+      await screen.findByText("✓ Did the borrower return the book?"),
+    );
+    await answerDialog("Confirm");
+    await screen.findByText("No active loans");
+
+    expect(backend.db.users[1].credit_balance).toBe(10);
+  });
+
+  test("the borrower's badge updates after their loan is approved and returned", async () => {
+    const backend = await renderSignedInApp({ loans: [loanRow()] });
+    await screen.findByText("10 credits");
+
+    // alex approves the request (outside this screen).
+    backend.db.users[0].credit_balance = 9;
+    backend.db.loans[0].status = "active";
+    await goToTab("Loans");
+    await goToTab("Home");
+    expect(await screen.findByText("9 credits")).toBeOnTheScreen();
+
+    // Later alex confirms the book came back.
+    backend.db.users[0].credit_balance = 10;
+    backend.db.loans[0].status = "closed";
+    await goToTab("Loans");
+    await goToTab("Home");
+    expect(await screen.findByText("10 credits")).toBeOnTheScreen();
+    expect(badge().getByText("10 credits")).toBeOnTheScreen();
+  });
+
+  test("a lender can't approve a borrower who has run out of credits", async () => {
+    const backend = await renderSignedInApp({
+      users: [ME, { ...OTHER_USERS[0], credit_balance: 0 }, OTHER_USERS[1]],
+      loans: [
+        loanRow({
+          listing_id: "listing-3",
+          lender_id: "user-1",
+          borrower_id: "user-2",
+        }),
+      ],
+    });
+    await goToTab("Loans");
+    await fireEvent.press(await screen.findByText("Incoming"));
+    await fireEvent.press(screen.getByRole("button", { name: "Accept" }));
+    await answerDialog("Confirm");
+
+    const dialog = await findDialog();
+    expect(within(dialog).getByText("Error")).toBeOnTheScreen();
+    expect(
+      within(dialog).getByText(
+        "The borrower doesn't have enough credits for this loan.",
+      ),
+    ).toBeOnTheScreen();
+    expect(backend.db.loans[0].status).toBe("pending");
+    expect(backend.db.users[1].credit_balance).toBe(0);
   });
 });

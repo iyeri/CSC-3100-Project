@@ -23,7 +23,13 @@ async function getLoans(
   is_overdue?: NonNullable<Tables<"loans">["is_overdue"]>,
   status?: Tables<"loans">["status"],
 ) {
-  let query = supabase.from("loans").select("*, listings(*, books(*))");
+  // lender and borrower are the two users on the loan, so the Loans page can
+  // show the other person's name and email.
+  let query = supabase
+    .from("loans")
+    .select(
+      "*, listings(*, books(*)), lender:users!lender_id(username, name, calpoly_email), borrower:users!borrower_id(username, name, calpoly_email)",
+    );
 
   if (loan_id !== undefined) {
     query.eq("loan_id", loan_id);

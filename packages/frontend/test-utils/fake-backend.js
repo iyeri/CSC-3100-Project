@@ -49,18 +49,22 @@ export function installFakeBackend({
   preferences = [],
   // user_reads rows: { user_id, book_id }.
   reads = [],
+  // loans rows: { loan_id, listing_id, lender_id, borrower_id, status, ... }.
+  loans = [],
   user = { id: "user-1", email: "student@calpoly.edu" },
   password = "correct-password",
 } = {}) {
   const db = {
-    genres: [...genres],
-    books: [...books],
-    bookGenres: [...bookGenres],
-    listings: [...listings],
+    // Copied, so one test changing a row (e.g. a book becoming "lent")
+    // doesn't affect the next test.
+    genres: genres.map((row) => ({ ...row })),
+    books: books.map((row) => ({ ...row })),
+    bookGenres: bookGenres.map((row) => ({ ...row })),
+    listings: listings.map((row) => ({ ...row })),
     users: users.map((row) => ({ ...row })),
     preferences: [...preferences],
     reads: [...reads],
-    loans: [],
+    loans: loans.map((row) => ({ ...row })),
   };
   // Lets a test force a route to fail, e.g. failures["POST /listings"] = ...
   const failures = {};
@@ -208,15 +212,163 @@ export function installFakeBackend({
       }
     }
 
-    // Same checks and response as loans-controller addLoan.
+    // Loans, following the same rules as loans-controller and loan-rules.ts.
+    // Each loan comes back with its listing (and book) and both users.
+    const withLoanDetails = (loan) => {
+      const listing = db.listings.find((l) => l.listing_id === loan.listing_id);
+      const person = (uid) => {
+        const row = db.users.find((u) => u.uid === uid);
+        return row
+          ? {
+              username: row.username,
+              name: row.name ?? null,
+              calpoly_email: row.calpoly_email,
+            }
+          : null;
+      };
+      return {
+        ...loan,
+        listings: listing
+          ? { ...listing, books: findBook(listing.book_id) ?? null }
+          : null,
+        lender: person(loan.lender_id),
+        borrower: person(loan.borrower_id),
+      };
+    };
+    const isOpen = (loan) =>
+      ["pending", "active", "return_requested"].includes(loan.status);
+
+    if (method === "GET" && path === "/loans") {
+      if (!signedIn) return textResponse(401, "Authentication required.");
+      const filters = {
+        listing_id: query.get("listing_id"),
+        borrower_id: query.get("borrower"),
+        lender_id: query.get("lender"),
+      };
+      const rows = db.loans.filter((loan) =>
+        Object.entries(filters).every(
+          ([key, value]) => !value || loan[key] === value,
+        ),
+      );
+      // Like the real route, no loans is a 404.
+      if (rows.length === 0) return textResponse(404, "Loan not found.");
+      return jsonResponse(200, rows.map(withLoanDetails));
+    }
+
     if (method === "POST" && path === "/loans") {
       if (!signedIn) return textResponse(401, "Authentication required.");
       if (!body.listing_id || !body.lender_id || !body.borrower_id) {
         return textResponse(400, "Bad request.");
       }
-      const loan = { loan_id: `new-loan-${nextId++}`, ...body };
+      const listing = db.listings.find((l) => l.listing_id === body.listing_id);
+      const borrower = db.users.find((u) => u.uid === signedIn.id);
+      if (body.borrower_id !== signedIn.id) {
+        return textResponse(403, "You can only request loans for yourself.");
+      }
+      if (!listing) return textResponse(404, "Listing not found.");
+      if (listing.lender_id === signedIn.id) {
+        return textResponse(400, "You can't borrow your own book.");
+      }
+      if (listing.availability !== "available") {
+        return textResponse(409, "This book isn't available right now.");
+      }
+      if (
+        db.loans.some(
+          (loan) =>
+            loan.listing_id === body.listing_id &&
+            loan.borrower_id === signedIn.id &&
+            isOpen(loan),
+        )
+      ) {
+        return textResponse(409, "You've already requested this book.");
+      }
+      if (!borrower || (borrower.credit_balance ?? 0) < 1) {
+        return textResponse(
+          402,
+          "You don't have enough credits to borrow this book.",
+        );
+      }
+      const loan = {
+        loan_id: `new-loan-${nextId++}`,
+        date_lended: null,
+        due_date: null,
+        ...body,
+        status: "pending",
+      };
       db.loans.push(loan);
       return jsonResponse(200, [loan]);
+    }
+
+    const loanPath = path.match(/^\/loans\/([^/]+)\/?$/);
+    if (loanPath) {
+      if (!signedIn) return textResponse(401, "Authentication required.");
+      const loan = db.loans.find((item) => item.loan_id === loanPath[1]);
+      if (!loan) return textResponse(404, "Loan not found.");
+
+      if (method === "PATCH") {
+        const allowed =
+          body.status === "return_requested"
+            ? signedIn.id === loan.borrower_id
+            : signedIn.id === loan.lender_id;
+        if (body.status !== undefined && !allowed) {
+          return textResponse(403, "You can't change the status of this loan.");
+        }
+        const transitions = {
+          pending: ["active", "declined"],
+          active: ["return_requested", "closed"],
+          return_requested: ["active", "closed"],
+        };
+        if (
+          body.status !== undefined &&
+          !(transitions[loan.status] ?? []).includes(body.status)
+        ) {
+          return textResponse(
+            409,
+            `A ${loan.status} loan can't become ${body.status}.`,
+          );
+        }
+        // The borrower pays a credit on approval and gets it back on return.
+        const borrower = db.users.find((u) => u.uid === loan.borrower_id);
+        if (body.status === "active") {
+          if (!borrower || (borrower.credit_balance ?? 0) < 1) {
+            return textResponse(
+              402,
+              "The borrower doesn't have enough credits for this loan.",
+            );
+          }
+          borrower.credit_balance -= 1;
+        }
+        if (body.status === "closed" && borrower) {
+          borrower.credit_balance = (borrower.credit_balance ?? 0) + 1;
+        }
+        Object.assign(loan, body);
+        const listing = db.listings.find(
+          (l) => l.listing_id === loan.listing_id,
+        );
+        if (body.status === "active") {
+          const now = new Date();
+          loan.date_lended = now.toISOString();
+          loan.due_date = new Date(
+            now.getTime() + 14 * 24 * 60 * 60 * 1000,
+          ).toISOString();
+          if (listing) listing.availability = "lent";
+        }
+        if (body.status === "closed" && listing) {
+          listing.availability = "available";
+        }
+        return jsonResponse(200, [{ ...loan }]);
+      }
+
+      if (method === "DELETE") {
+        if (signedIn.id !== loan.borrower_id || loan.status !== "pending") {
+          return textResponse(
+            403,
+            "Only the borrower can cancel a request, and only while pending.",
+          );
+        }
+        db.loans = db.loans.filter((item) => item !== loan);
+        return jsonResponse(200, { message: "Loan deleted." });
+      }
     }
 
     if (method === "GET" && path === "/listings") {

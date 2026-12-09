@@ -1,5 +1,4 @@
 import {
-  Alert,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -8,8 +7,17 @@ import {
   View,
 } from "react-native";
 
-import { useEffect, useMemo, useState } from "react";
-import { requestLoan } from "../services/loans-client";
+import { useEffect, useState } from "react";
+import {
+  LOAN_COST,
+  LOAN_STATUS,
+  cleanStatus,
+  getLoans,
+  isOpenLoan,
+  requestLoan,
+} from "../services/loans-client";
+import { creditsLabel } from "../components/TopBar";
+import { notify } from "../utils/dialogs";
 
 import CoverPattern, { PATTERN_COUNT } from "../components/CoverPattern";
 import { colors, fonts, radii, spacing } from "../theme";
@@ -25,21 +33,50 @@ import { colors, fonts, radii, spacing } from "../theme";
 //     lender, the email and "Request to Borrow" buttons are hidden.
 //   - onOpenProfile: called with the poster's user id when the poster row is
 //     tapped (not offered on your own postings).
+//   - onLoanRequested: called with the new loan after a request is sent.
+//   - credits: the signed-in user's credit balance (null while loading),
+//     shown in the top-right badge.
 //
-// All actions are stubbed: the mail button pops an Alert with the poster's
-// email and the "Request to Borrow" CTA pops a confirmation. Wire these to
-// Supabase (loans insert, mailto: deep link) once the backend lands.
+// Borrowing: the request button is only enabled for someone else's
+// available book when the user has enough credits and hasn't already
+// requested it. The email button stays disabled until the lender approves.
 export default function ListingDetailScreen({
   listing,
   onBack,
   currentUserId,
   onOpenProfile,
   onLoanRequested,
+  credits,
 }) {
-  if (!listing) return null;
+  // Hooks come before any early return (React's rules of hooks).
+  const [requesting, setRequesting] = useState(false);
+  // The user's open loan for this listing (pending or approved), if any.
+  const [myLoan, setMyLoan] = useState(null);
+  const [loanCheckDone, setLoanCheckDone] = useState(false);
 
   const isOwnListing =
-    Boolean(currentUserId) && listing.postedBy?.uid === currentUserId;
+    Boolean(currentUserId) && listing?.postedBy?.uid === currentUserId;
+
+  useEffect(() => {
+    if (!listing || !currentUserId || isOwnListing) return undefined;
+    let cancelled = false;
+
+    getLoans({ listing_id: listing.id, borrower: currentUserId })
+      .then((loans) => {
+        if (!cancelled) setMyLoan(loans.find(isOpenLoan) ?? null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoanCheckDone(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listing, currentUserId, isOwnListing]);
+
+  if (!listing) return null;
+
   const canOpenProfile =
     !isOwnListing && Boolean(onOpenProfile) && Boolean(listing.postedBy?.uid);
 
@@ -50,17 +87,45 @@ export default function ListingDetailScreen({
 
   const tokensLabel = `${listing.tokens} ${listing.tokens === 1 ? "Token" : "Tokens"}`;
 
+  const loanStatus = myLoan ? cleanStatus(myLoan.status) : null;
+  const isRequested = loanStatus === LOAN_STATUS.PENDING;
+  const isApproved =
+    loanStatus === LOAN_STATUS.ACTIVE ||
+    loanStatus === LOAN_STATUS.RETURN_REQUESTED;
+  const isAvailable = listing.status === "AVAILABLE";
+  const notEnoughCredits = typeof credits === "number" && credits < LOAN_COST;
+
+  // What the borrow button says, and whether it can be pressed.
+  let requestLabel = `Request to Borrow (${tokensLabel})`;
+  let requestNote = null;
+  if (isApproved) {
+    requestLabel = "Borrowing";
+    requestNote = `${listing.postedBy.name} approved your request.`;
+  } else if (isRequested) {
+    requestLabel = "Requested";
+    requestNote = `Request sent. Waiting for ${listing.postedBy.name} to approve.`;
+  } else if (!isAvailable) {
+    requestLabel = "Currently lent out";
+  } else if (notEnoughCredits) {
+    requestLabel = "Not enough credits";
+    requestNote = `You need ${LOAN_COST} ${LOAN_COST === 1 ? "credit" : "credits"} to borrow this book.`;
+  }
+  // Stays disabled for a moment while checking for an earlier request.
+  const canRequest =
+    loanCheckDone && !requesting && !myLoan && isAvailable && !notEnoughCredits;
+  // You can email the lender once they've approved your request.
+  const canEmail = isApproved;
+
   const handleMail = () => {
-    Alert.alert(listing.postedBy.name, listing.postedBy.email);
+    if (!canEmail) return;
+    notify(listing.postedBy.name, listing.postedBy.email);
   };
 
-  const [requesting, setRequesting] = useState(false);
-
   const handleRequest = async () => {
-    if (requesting) return;
+    if (!canRequest) return;
 
     if (!currentUserId) {
-      Alert.alert("Login required", "Please sign in to request this book");
+      notify("Login required", "Please sign in to request this book");
       return;
     }
 
@@ -72,13 +137,14 @@ export default function ListingDetailScreen({
         lender_id: listing.postedBy.uid,
         listing_id: listing.id,
       });
-      Alert.alert(
+      setMyLoan(result?.[0] ?? { status: LOAN_STATUS.PENDING });
+      notify(
         "Borrow request sent",
         `Asked ${listing.postedBy.name} to borrow "${listing.title}" for ${tokensLabel}.`,
       );
       onLoanRequested?.(result);
     } catch (error) {
-      Alert.alert(
+      notify(
         "Request unsuccessful",
         error.message || "Something went wrong with this loan request",
       );
@@ -106,7 +172,9 @@ export default function ListingDetailScreen({
           </Pressable>
 
           <View style={styles.avatarTopRight}>
-            <Text style={styles.avatarTopRightText}>11</Text>
+            <Text style={styles.avatarTopRightText}>
+              {creditsLabel(credits)}
+            </Text>
           </View>
 
           <View
@@ -190,27 +258,41 @@ export default function ListingDetailScreen({
       {/* Sticky bottom bar: mail + Request to Borrow. Hidden on the user's
           own postings, since you can't borrow from or email yourself. */}
       {isOwnListing ? null : (
-        <View style={styles.bottomBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Email ${listing.postedBy.name}`}
-            onPress={handleMail}
-            style={({ pressed }) => [styles.mailBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.mailGlyph}>✉</Text>
-          </Pressable>
+        <View style={styles.bottomArea}>
+          {requestNote ? (
+            <Text style={styles.requestNote}>{requestNote}</Text>
+          ) : null}
+          <View style={styles.bottomBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Email ${listing.postedBy.name}`}
+              accessibilityState={{ disabled: !canEmail }}
+              disabled={!canEmail}
+              onPress={handleMail}
+              style={({ pressed }) => [
+                styles.mailBtn,
+                !canEmail && styles.disabled,
+                pressed && canEmail && styles.pressed,
+              ]}
+            >
+              <Text style={styles.mailGlyph}>✉</Text>
+            </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Request to borrow for ${tokensLabel}`}
-            onPress={handleRequest}
-            disabled={requesting}
-            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-          >
-            <Text style={styles.ctaText}>
-              Request to Borrow ({tokensLabel})
-            </Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={requestLabel}
+              accessibilityState={{ disabled: !canRequest }}
+              onPress={handleRequest}
+              disabled={!canRequest}
+              style={({ pressed }) => [
+                styles.cta,
+                !canRequest && styles.disabled,
+                pressed && canRequest && styles.ctaPressed,
+              ]}
+            >
+              <Text style={styles.ctaText}>{requestLabel}</Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </SafeAreaView>
@@ -294,12 +376,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: -2,
   },
+  // Credits pill; matches the home page badge. The number is a placeholder.
   avatarTopRight: {
     position: "absolute",
     top: spacing.lg,
     right: 20,
-    width: 36,
     height: 36,
+    paddingHorizontal: spacing.md,
     borderRadius: 999,
     backgroundColor: colors.darkGreen,
     alignItems: "center",
@@ -437,6 +520,20 @@ const styles = StyleSheet.create({
   },
 
   // --- Bottom bar ---
+  // Wraps the note above the buttons and the buttons themselves.
+  bottomArea: {
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    backgroundColor: colors.white,
+  },
+  requestNote: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.textMuted,
+    textAlign: "center",
+    paddingHorizontal: 20,
+    paddingTop: spacing.md,
+  },
   bottomBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -444,9 +541,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    backgroundColor: colors.white,
+  },
+  // Greyed out: the email button before approval, and the borrow button
+  // when the user can't request.
+  disabled: {
+    opacity: 0.4,
   },
   mailBtn: {
     width: 48,

@@ -19,26 +19,83 @@ function requireId(value, fieldName) {
   return id;
 }
 
+// Credits needed to borrow one book (same as LOAN_COST in the backend).
+export const LOAN_COST = 1;
+
+// A few older rows store the status with quote marks ('"pending"').
+export function cleanStatus(status) {
+  return String(status ?? "").replace(/"/g, "");
+}
+
+// Requests that still block asking for the same book again.
+export function isOpenLoan(loan) {
+  return [
+    LOAN_STATUS.PENDING,
+    LOAN_STATUS.ACTIVE,
+    LOAN_STATUS.RETURN_REQUESTED,
+  ].includes(cleanStatus(loan.status));
+}
+
+// True once an approved loan is past its due date (two weeks after approval).
+export function isOverdue(loan, now = new Date()) {
+  const status = cleanStatus(loan.status);
+  if (
+    status !== LOAN_STATUS.ACTIVE &&
+    status !== LOAN_STATUS.RETURN_REQUESTED
+  ) {
+    return false;
+  }
+  if (!loan.due_date) return false;
+  return new Date(loan.due_date).getTime() <= now.getTime();
+}
+
 /**
  * GET LOANS
  * returns a list of all loans tied to the user id (bother lender and borrower id )
  * use this on the loans screen to filter between outgoing (borrwer) and incoming (lender) loans
+ *
+ * filters (optional): { listing_id, borrower, lender }
+ * The backend answers 404 when nothing matches; that's an empty list here.
  */
 
-export async function getLoans() {
+export async function getLoans(filters = {}) {
+  const query = new URLSearchParams(
+    Object.entries(filters).filter(([, value]) => value),
+  ).toString();
+
   try {
-    const response = await apiRequest("/loans", {
+    const response = await apiRequest(`/loans${query ? `?${query}` : ""}`, {
       method: "GET",
     });
 
-    return response;
+    return Array.isArray(response) ? response : [];
   } catch (error) {
     if (error instanceof ApiError) {
+      if (error.status === 404) return [];
       throw error;
     }
 
     throw new ApiError("Failed to fetch loans.");
   }
+}
+
+/**
+ * confirmReturn
+ *
+ * The lender confirms the book came back: the loan closes and the backend
+ * marks the book available again.
+ */
+export function confirmReturn({ loan_id, userId, lender }) {
+  const id = requireId(loan_id, "Loan ID");
+
+  if (requireId(userId, "User ID") !== requireId(lender, "Lender ID")) {
+    throw new ApiError("Only the lender can confirm a return", 403);
+  }
+
+  return apiRequest(`/loans/${encodeURIComponent(id)}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: LOAN_STATUS.CLOSED }),
+  });
 }
 
 /**
@@ -177,7 +234,7 @@ export function deleteLoanRequest({ loan_id, userId, borrower, status }) {
     throw new ApiError("Only the borrower can delete a loan request", 403);
   }
 
-  if (status !== LOAN_STATUS.PENDING) {
+  if (cleanStatus(status) !== LOAN_STATUS.PENDING) {
     throw new ApiError("Only pending request can be deleted");
   }
 

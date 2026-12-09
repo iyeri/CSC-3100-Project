@@ -23,6 +23,8 @@ const colors = {
   heartActive: "#B5533B",
   divider: "#E5E3D8",
   white: "#FFFFFF",
+  // Dimmed backdrop behind in-app pop-ups.
+  scrim: "rgba(31, 42, 36, 0.45)",
 
   // --- main palette ---
   ink: "#171717",

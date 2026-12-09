@@ -18,7 +18,7 @@ import { colors } from "../theme";
 const PAGE_PADDING = 20;
 const GRID_GAP = 16;
 
-export default function ListingsScreen({ onOpenListing }) {
+export default function ListingsScreen({ onOpenListing, credits }) {
   const { width } = useWindowDimensions();
   const bookWidth = (width - PAGE_PADDING * 2 - GRID_GAP) / 2;
 
@@ -70,7 +70,7 @@ export default function ListingsScreen({ onOpenListing }) {
   return (
     <SafeAreaView className="flex-1 bg-off-white">
       <View className="flex-1">
-        <TopBar />
+        <TopBar credits={credits} />
         <CategoryChips
           categories={categories}
           selectedGenreIds={selectedGenreIds}
