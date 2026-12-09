@@ -8,6 +8,9 @@ import {
   View,
 } from "react-native";
 
+import { useEffect, useMemo, useState } from "react";
+import { requestLoan } from "../services/loans-client";
+
 import CoverPattern, { PATTERN_COUNT } from "../components/CoverPattern";
 import { colors, fonts, radii, spacing } from "../theme";
 
@@ -28,6 +31,7 @@ export default function ListingDetailScreen({
   listing,
   onBack,
   currentUserId,
+  onLoanRequested,
 }) {
   if (!listing) return null;
 
@@ -45,13 +49,37 @@ export default function ListingDetailScreen({
     Alert.alert(listing.postedBy.name, listing.postedBy.email);
   };
 
-  const handleRequest = () => {
-    // TODO(loans): replace with a Supabase insert into the loans table and
-    // a confirmation toast / navigation to the loans tab.
-    Alert.alert(
-      "Borrow request sent",
-      `Asked ${listing.postedBy.name} to borrow "${listing.title}" for ${tokensLabel}.`,
-    );
+  const [requesting, setRequesting] = useState(false);
+
+  const handleRequest = async () => {
+    if (requesting) return;
+
+    if (!currentUserId) {
+      Alert.alert("Login required", "Please sign in to request this book");
+      return;
+    }
+
+    try {
+      setRequesting(true);
+
+      const result = await requestLoan({
+        borrower_id: currentUserId,
+        lender_id: listing.postedBy.uid,
+        listing_id: listing.id,
+      });
+      Alert.alert(
+        "Borrow request sent",
+        `Asked ${listing.postedBy.name} to borrow "${listing.title}" for ${tokensLabel}.`,
+      );
+      onLoanRequested?.(result);
+    } catch (error) {
+      Alert.alert(
+        "Request unsuccessful",
+        error.message || "Something went wrong with this loan request",
+      );
+    } finally {
+      setRequesting(false);
+    }
   };
 
   return (
@@ -158,6 +186,7 @@ export default function ListingDetailScreen({
             accessibilityRole="button"
             accessibilityLabel={`Request to borrow for ${tokensLabel}`}
             onPress={handleRequest}
+            disabled={requesting}
             style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
           >
             <Text style={styles.ctaText}>

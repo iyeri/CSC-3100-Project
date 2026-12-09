@@ -10,6 +10,10 @@ import type {
 
 type LoanId = Tables<"loans">["loan_id"];
 
+type LoanStatus= "pending"| "active"| "closed"| "declined" |"return_requested";
+
+const validStatuses: LoanStatus[] = [ "pending", "active", "closed", "declined","return_requested"];
+
 interface RequestWithDbClient<
   Params = Record<string, string>,
   Body = unknown,
@@ -26,6 +30,7 @@ interface GetLoansQuery {
   date_lended?: NonNullable<Tables<"loans">["date_lended"]>;
   due_date?: NonNullable<Tables<"loans">["due_date"]>;
   is_overdue?: NonNullable<Tables<"loans">["is_overdue"]>;
+  status?:LoanStatus;
 }
 
 interface LoanParams {
@@ -48,6 +53,7 @@ const loanKeys = [
   "date_lended",
   "due_date",
   "is_overdue",
+  "status",
 ];
 
 export const getLoans = async (
@@ -63,6 +69,7 @@ export const getLoans = async (
     req.query.date_lended,
     req.query.due_date,
     req.query.is_overdue,
+    req.query.status,
   );
 
   if (data === undefined) {
@@ -136,7 +143,8 @@ export const updateLoan = async (
 ) => {
   if (
     req.body.loan_id !== undefined ||
-    Object.keys(req.body).some((key) => !loanKeys.includes(key))
+    Object.keys(req.body).some((key) => !loanKeys.includes(key))||
+    (req.body.status !== undefined && !validStatuses.includes(req.body.status as LoanStatus))
   ) {
     res.status(409).send("Bad request.");
     return;

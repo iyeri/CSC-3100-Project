@@ -21,6 +21,7 @@ async function getLoans(
   date_lended?: NonNullable<Tables<"loans">["date_lended"]>,
   due_date?: NonNullable<Tables<"loans">["due_date"]>,
   is_overdue?: NonNullable<Tables<"loans">["is_overdue"]>,
+  status?:Tables<"loans">["status"],
 ) {
   let query = supabase.from("loans").select("*, listings(*, books(*))");
 
@@ -44,6 +45,9 @@ async function getLoans(
   }
   if (is_overdue !== undefined) {
     query.eq("is_overdue", is_overdue);
+  }
+  if(status !== undefined && status !== null){
+    query.eq("status",status);
   }
 
   const { data, error } = await query;
