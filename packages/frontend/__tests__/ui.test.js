@@ -486,23 +486,21 @@ describe("UI test 4: a user can edit their profile and change their current read
     ]);
   });
 
-  test("users can add one of their postings as a current read, and remove it", async () => {
-    expect(screen.queryByText("NOW READING")).toBeNull();
+  test("users can add one of their postings as a favorite book, and remove it", async () => {
+    expect(screen.queryByText("\u2665\uFE0E FAVORITE")).toBeNull();
 
-    await fireEvent.press(
-      await screen.findByLabelText("Currently reading Beloved"),
-    );
+    await fireEvent.press(await screen.findByLabelText("Favorite Beloved"));
 
-    expect(await screen.findByText("NOW READING")).toBeOnTheScreen();
+    expect(await screen.findByText("\u2665\uFE0E FAVORITE")).toBeOnTheScreen();
     expect(backend.db.reads).toEqual([
       { user_id: "user-1", book_id: "book-3" },
     ]);
 
     await fireEvent.press(
-      screen.getByLabelText("Remove Beloved from currently reading"),
+      screen.getByLabelText("Remove Beloved from favorite books"),
     );
 
-    expect(screen.queryByText("NOW READING")).toBeNull();
+    expect(screen.queryByText("\u2665\uFE0E FAVORITE")).toBeNull();
     expect(backend.db.reads).toEqual([]);
   });
 
@@ -724,7 +722,7 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText("Edit profile")).toBeNull();
     expect(screen.queryByLabelText("Profile menu")).toBeNull();
-    expect(screen.queryByLabelText("Currently reading The Hobbit")).toBeNull();
+    expect(screen.queryByLabelText("Favorite The Hobbit")).toBeNull();
 
     // Back returns to the posting.
     await fireEvent.press(screen.getByLabelText("Go back"));

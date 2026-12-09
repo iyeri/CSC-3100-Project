@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 
-// Compact horizontal card used in the "Currently reading" section.
+// Compact horizontal card used in the "Favorite books" section.
 export function CurrentReadCard({ book, onRemove }) {
   return (
     <View className="w-[248px] flex-row items-center border border-ink p-10 bg-paper">
@@ -18,8 +18,8 @@ export function CurrentReadCard({ book, onRemove }) {
       </View>
 
       <View className="flex-1 ml-12">
-        <Text className="text-forest text-9 font-black tracking-[0.8px]">
-          NOW READING
+        <Text className="text-coral text-9 font-black tracking-[0.8px]">
+          {"\u2665\uFE0E FAVORITE"}
         </Text>
         <Text
           className="text-ink font-serif text-14 leading-18 mt-3"
@@ -35,7 +35,7 @@ export function CurrentReadCard({ book, onRemove }) {
       {/* Only shown when the card can be removed (the user's own profile). */}
       {onRemove ? (
         <Pressable
-          accessibilityLabel={`Remove ${book.title} from currently reading`}
+          accessibilityLabel={`Remove ${book.title} from favorite books`}
           accessibilityRole="button"
           hitSlop={10}
           onPress={onRemove}

@@ -157,7 +157,7 @@ export function installFakeBackend({
       if (!signedIn) return textResponse(401, "Authentication required.");
       const [, uid, sub, subId] = userPath;
 
-      if (method === "PATCH" && !sub) {
+      if (method === "PUT" && !sub) {
         const row = db.users.find((item) => item.uid === uid);
         if (!row) return textResponse(404, "User not found.");
         Object.assign(row, body);
@@ -171,7 +171,7 @@ export function installFakeBackend({
             db.preferences.filter((row) => row.user_id === uid),
           );
         }
-        if (method === "PUT") {
+        if (method === "POST") {
           const rows = body.genres.map((genre_id) => ({
             user_id: uid,
             genre_id,

@@ -49,7 +49,7 @@ export function updateProfile(userId, updates) {
   }
 
   return apiRequest(`/users/${encodeURIComponent(userId)}`, {
-    method: "PATCH",
+    method: "PUT",
     body: JSON.stringify(updates),
   });
 }
@@ -66,7 +66,7 @@ export function getProfilePreferences(userId) {
 
 export function addProfilePreferences(userId, genreIds) {
   return apiRequest(`/users/${encodeURIComponent(userId)}/preferences`, {
-    method: "PUT",
+    method: "POST",
     body: JSON.stringify({ genres: genreIds }),
   });
 }
