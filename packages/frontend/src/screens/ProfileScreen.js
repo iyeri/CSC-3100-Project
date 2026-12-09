@@ -180,7 +180,7 @@ export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
       );
     } catch (error) {
       setCurrentReadError(
-        error.message || "Unable to update your current reads.",
+        error.message || "Unable to update your favorite books.",
       );
     }
   };
@@ -446,7 +446,7 @@ export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
             <View className="mt-26">
               <View className="flex-row items-center justify-between mb-12">
                 <Text className="text-text-primary font-serif text-20">
-                  CURRENTLY READING
+                  FAVORITE BOOKS
                 </Text>
                 <Text className="text-text-muted text-13 font-medium">
                   {currentReads.length}
@@ -472,8 +472,8 @@ export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
                 <View className="border border-divider rounded-18 bg-white px-14 py-16">
                   <Text className="text-muted text-12 leading-18 text-center">
                     {isOtherUser
-                      ? "Nothing on the nightstand."
-                      : "Nothing on the nightstand. Tap “+ READING” on a book in your library to add it here."}
+                      ? "No favorite books yet."
+                      : "No favorite books yet. Tap the heart on a book in your library to add it here."}
                   </Text>
                 </View>
               )}
