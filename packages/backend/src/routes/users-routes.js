@@ -25,7 +25,7 @@ router.use(attachAuthContext);
 router.get("/", requireAuth, getUsers);
 router.post("/", requireAuth, addUser);
 router.delete("/:uid", requireAuth, deleteUser);
-router.put("/:uid", requireAuth, updateUser);
+router.patch("/:uid", requireAuth, updateUser);
 
 router.get("/:uid/loans", requireAuth, getUserLoans);
 

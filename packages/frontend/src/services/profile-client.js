@@ -66,7 +66,7 @@ export function getProfilePreferences(userId) {
 
 export function addProfilePreferences(userId, genreIds) {
   return apiRequest(`/users/${encodeURIComponent(userId)}/preferences`, {
-    method: "PUT",
+    method: "POST",
     body: JSON.stringify({ genres: genreIds }),
   });
 }

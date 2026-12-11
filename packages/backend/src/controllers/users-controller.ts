@@ -52,6 +52,10 @@ interface UserPreferencesBody {
   genres: Array<TablesInsert<"user_preferences">["genre_id"]>;
 }
 
+interface DeleteUserPreferencesQuery {
+  genre?: string | string[];
+}
+
 const userKeys = ["uid", "username", "calpoly_email", "created_at"];
 
 export const getUsers = async (
@@ -238,13 +242,26 @@ export const addUserPreferences = async (
 };
 
 export const deleteUserPreferences = async (
-  req: RequestWithDbClient<UserParams>,
+  req: RequestWithDbClient<
+    UserParams,
+    unknown,
+    DeleteUserPreferencesQuery
+  >,
   res: Response,
 ) => {
+  const genre = req.query.genre;
+
+  if (genre === undefined) {
+    res.status(400).send("Bad requests. At least one 'genre' is required.");
+    return;
+  }
+  
+  const genres = Array.isArray(genre) ? genre : [genre];
+  
   const data = await userService.deleteUserPreferences(
     req.db_client,
     req.params.uid,
-    req.query.genre,
+    genres,
   );
 
   if (data === undefined) {
