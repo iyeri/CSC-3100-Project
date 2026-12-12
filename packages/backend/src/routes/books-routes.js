@@ -19,7 +19,7 @@ router.use(attachAuthContext);
 router.get("/", getBooks);
 router.post("/", requireAuth, addBook);
 router.delete("/:book_id", requireAuth, deleteBook);
-router.put("/:book_id", requireAuth, updateBook);
+router.patch("/:book_id", requireAuth, updateBook);
 
 router.get("/:book_id/genres", getBookGenres);
 router.post("/:book_id/genres", requireAuth, addBookGenres);
