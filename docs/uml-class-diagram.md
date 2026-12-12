@@ -17,4 +17,3 @@ Last updated: 2026-12-08
 Last updated: 2026-12-08
 
 ![Supabase Schema](../SRD_images/supabase-ourlibrary-12.8.png)
-
