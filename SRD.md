@@ -28,16 +28,16 @@ CREATED FROM SRD DOC
 
 ### Document History
 
-| Last Date Changed | Who     | What Was Changed                                                                                        |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| 9/15/2026         | Gaven   | Wrote down class info & team roles.                                                                     |
-| 9/18/2026         | Prasi   | Established project purpose & problem statement.                                                        |
-| 9/18/2026         | Gaven   | Established preliminary project stakeholders, project scope, user stories, and functional requirements. |
-| 9/25/202          | Gwyn    | Items for TE2 (product vision and stories up to date)                                                   |
-| 9/25/2026         | Sanjana | Organized, compiled, and ranked user stories up to date                                                 |     |
-| 12/08/2026        | Prasi   | Updated multiple sections (user stories, functional requirements, tracability matrix, database schema, API endpoints).                                             |     |
-| 12/11/2026        | Sanjana   | Updated user interface and data requirements and added AI prompts.                                                 |     |
-| 12/11/2026        | Gaven   | Updated hyperlinks and non-functional requirements, edited grammar, and added AI prompts.                                               |     |
+| Last Date Changed | Who     | What Was Changed                                                                                                       |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 9/15/2026         | Gaven   | Wrote down class info & team roles.                                                                                    |
+| 9/18/2026         | Prasi   | Established project purpose & problem statement.                                                                       |
+| 9/18/2026         | Gaven   | Established preliminary project stakeholders, project scope, user stories, and functional requirements.                |
+| 9/25/202          | Gwyn    | Items for TE2 (product vision and stories up to date)                                                                  |
+| 9/25/2026         | Sanjana | Organized, compiled, and ranked user stories up to date                                                                |     |
+| 12/08/2026        | Prasi   | Updated multiple sections (user stories, functional requirements, tracability matrix, database schema, API endpoints). |     |
+| 12/11/2026        | Sanjana | Updated user interface and data requirements and added AI prompts.                                                     |     |
+| 12/11/2026        | Gaven   | Updated hyperlinks and non-functional requirements, edited grammar, and added AI prompts.                              |     |
 
 ---
 
@@ -334,8 +334,6 @@ OurLibrary uses **Supabase (PostgreSQL)**. Supabase Auth stores login accounts; 
 | `user_id` | `uuid` | Foreign key → `users.uid`     |
 | `book_id` | `uuid` | Foreign key → `books.book_id` |
 
-
-
 ### 5.3 UML Diagram
 
 [Layered Architecture, Authentication Sequence, Database Schema (Class) Diagrams](docs/uml-class-diagram.md)
@@ -402,5 +400,5 @@ Frontend paths are relative to `packages/frontend/src/`; backend paths are relat
   - "users-controller.ts contains the following IDE errors: [copied and pasted errors into the prompt]. Determine the cause and implement the fixes necessary to resolve them." (GPT-5.6 Sol Medium)
   - "Following the format of books-controllers.ts, users-controllers.ts, books-routes.js, user-routes.js, refactor backend.js separating genres, listings, loans, and reviews into respective controllers and routes." (GPT-5.6 Sol Medium)
   - "Create a Cypress end-to-end test for the following user story (for two users): \
-  User 1: As a user, I want to be able to log in. I want to be able to request an available book to loan & see the pending loan request in my outgoing loans page. I want to see it become an active loan in my outgoing loans page. Once the lender marks it as returns, I want to see the closed loan on the outgoing loans page. \
-  User 2: As a user, I want to be able to log in. I want to be able to see pending loan requests in my incoming loans page. If there is a request, I want accept the loan request & see it as an active incoming loan, and then mark the loan request as returned & see it as a closed loan in my incoming loans page." (GPT-5.6 Sol Medium)
+    User 1: As a user, I want to be able to log in. I want to be able to request an available book to loan & see the pending loan request in my outgoing loans page. I want to see it become an active loan in my outgoing loans page. Once the lender marks it as returns, I want to see the closed loan on the outgoing loans page. \
+    User 2: As a user, I want to be able to log in. I want to be able to see pending loan requests in my incoming loans page. If there is a request, I want accept the loan request & see it as an active incoming loan, and then mark the loan request as returned & see it as a closed loan in my incoming loans page." (GPT-5.6 Sol Medium)
