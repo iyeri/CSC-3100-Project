@@ -15,6 +15,7 @@ Last updated: 2026-12-08
 ## Database Schema Diagram
 
 Last updated: 2026-12-08
+
 ```mermaid
 classDiagram
     direction LR
