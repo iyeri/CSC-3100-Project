@@ -1,5 +1,33 @@
 # CSC-3100-Project
 
+## OurLibrary
+This is a book loaning app where students can add, loan, and borrow books. The structure is as follows: a home page to scroll through the books that have been posted which can be filtered through the filters at the top. A browse page that can use to find books through title, author, or genre. An add books page where users can add a book of their own with fields such as title, author, genre, and condition. This then links this book to the users profile as well as adds it to the database a whole. The user can also request books by clicking on the book card and requesting to loan the book. Loan handling can be done through the loan screen. This is where users can see their incoming and outgoing loans, whether they are active, closed, or declined, and if they want to accept, decline, or delete a request. And finally the user profile page is where the users bio, books, and favorite book reside. This can be changed through the edit profile section and the user can log out through the three dots on the top right corner. And lastly their is a credit system in place so that the users will be inclined to return their books. When a loan request is approved 1 credit is removed from the borrowers account, and once the lender approved the fact that the book has been returned this credit is then added back to the borrowers account. 
+
+## Dev Enironment
+To run this app on local host you must first install the dependencies through
+```bash
+npm install
+```
+From there local .env files must be made for the frontend and the backend
+
+The backend .env should contain:
+the supabase url
+the supabase publishable key
+the supbase secret key
+
+The frontend .env should contain :
+the port it is running from or vercel address
+
+From there:
+cd to backend and run 
+```bash
+npm run dev
+```
+then from frontend
+```bash
+npm run web
+```
+
 ## Test-Driven Development
 
 The feature that was implemented using test-driven development was the acquiring the credits from a user.
@@ -92,14 +120,8 @@ Install dependencies from the project root, then run the tests:
 
 ```bash
 npm install
-npm run test:node
-```
-
-Can also test with Vi tests using
-
-```bash
-npm test
-```
+npm run test
+``
 
 The request-validation and authentication middleware are the test-driven feature area: the tests define accepted and rejected user payloads and authenticated versus unauthenticated requests.
 
