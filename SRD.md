@@ -19,11 +19,11 @@ CREATED FROM SRD DOC
 - **Student C:** Prasi Aravind — Lead Engineer\*
 - **Student D:** Gwyn Marin — Tester\*
 
-\*Roles will be rotated throughout the semester.
+\*Many of the role responsibilities were shared throughout the semester.
 
 ### Project Assets
 
-- **GitHub:** [github.com/iyeri/csc-3100-project](https://github.com/iyeri/csc-3100-project) (private)
+- **GitHub:** [github.com/iyeri/csc-3100-project](https://github.com/iyeri/csc-3100-project)
 - **Deployment:** [https://ourlibrary-frontend.vercel.app/](https://ourlibrary-frontend.vercel.app/)
 
 ### Document History
@@ -44,7 +44,7 @@ CREATED FROM SRD DOC
 ## Software Requirements Specification (SRS)
 
 - **Course:** CSC 3100
-- **Date:** [Submission Date]
+- **Date:** December 11, 2026
 
 ## Table of Contents
 
@@ -80,13 +80,13 @@ The importance of books in today's modern world is often understated. Many Cal P
 
 **Target Audience:** Who are the stakeholders?
 
-The stakeholders of OurLibrary are us, the developers / product owners, and the users of the app.
+The stakeholders of OurLibrary are us, the developers & product owners, and the users of the app.
 
 ### 1.3 Project Scope
 
 **Scope:** What is the scope of this project?
 
-In terms of deployment and testing, OurLibrary's scope will be limited to the Cal Poly campus. However, the functionality of OurLibrary will be designed to used anywhere. (SUBJECT TO CHANGE)
+OurLibrary is designed to be used within the Cal Poly campus. However, the app is accessible to all.
 
 ### 1.4 Project Vision
 
@@ -116,7 +116,7 @@ User stories follow this format:
 
 ## 3. Functional Requirements
 
-Functional requirements should follow this format:
+Functional requirements follow this format:
 
 > **The system shall...**
 
@@ -331,12 +331,11 @@ OurLibrary uses **Supabase (PostgreSQL)**. Supabase Auth stores login accounts; 
 | `user_id` | `uuid` | Foreign key → `users.uid`     |
 | `book_id` | `uuid` | Foreign key → `books.book_id` |
 
-[Backend UML](/SRD_images/supabase-ourlibrary-12:8.png)
+
 
 ### 5.3 UML Diagram
 
-[Authentication Diagram](/SRD_images/te6_diagram.jpg)
-[Layered Architecture Diagram](/SRD_images/uml_diagram_ourlibrary.jpg)
+[Layered Architecture, Authentication Sequence, Database Schema (Class) Diagrams](docs/uml-class-diagram.md)
 
 ## 6. User Interface
 
