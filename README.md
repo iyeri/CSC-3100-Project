@@ -1,4 +1,13 @@
 # CSC-3100-Project
+    For Cal Poly students who want to read books but struggle with affordable access, OurLibrary is a mobile app that will allow students to easily borrow and lend books out within the campus community. Unlike public libraries or Facebook marketplace, our app is targeted towards Cal Poly students with no cost, creating an accessible, convenient, and trusted network. 
+
+
+# UI Prototype
+- Figma: [https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1](https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1)
+
+# Architecture
+See [docs](CSC-3100-Project/docs)
+
 
 ## Test-Driven Development
 
