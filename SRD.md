@@ -35,7 +35,9 @@ CREATED FROM SRD DOC
 | 9/18/2026         | Gaven   | Established preliminary project stakeholders, project scope, user stories, and functional requirements. |
 | 9/25/202          | Gwyn    | Items for TE2 (product vision and stories up to date)                                                   |
 | 9/25/2026         | Sanjana | Organized, compiled, and ranked user stories up to date                                                 |     |
-| 12/08/2026        | Prasi   | Organized, compiled, and ranked user stories up to date                                                 |     |
+| 12/08/2026        | Prasi   | Updated multiple sections (user stories, functional requirements, tracability matrix, database schema, API endpoints).                                             |     |
+| 12/11/2026        | Sanjana   | Updated user interface and data requirements and added AI prompts.                                                 |     |
+| 12/11/2026        | Gaven   | Updated hyperlinks and non-functional requirements, edited grammar, and added AI prompts.                                               |     |
 
 ---
 
@@ -141,13 +143,13 @@ Functional requirements follow this format:
 
 ### 4.1 Data Integrity and Security
 
-- **Integrity:** Describe how the system will handle errors and invalid data.
-- **Security:** Implement bcrypt for password hashing and environment variables for database credentials.
+- **Integrity:** The system validates required fields and rejects invalid requests or status changes using standard HTTP responses. Database constraints prevent duplicate users and preserve relationships between users, books, listings, and loans.
+- **Security:** Supabase Auth securely hashes passwords. Protected routes require valid authentication tokens, and database credentials are stored in environment variables.
 
 ### 4.2 Performance and Usability
 
-- **Performance:** [Define performance requirements.]
-- **Usability:** [Define usability requirements.]
+- **Performance:** Under normal network conditions, the system should load common pages and complete searches within three seconds. However, at times the deployment website appears to take a while to load up.
+- **Usability:** - The interface provides consistent navigation, loading indicators, and accessible labels for interactive controls.
 
 ## 5. System Architecture
 
@@ -392,15 +394,13 @@ Frontend paths are relative to `packages/frontend/src/`; backend paths are relat
 - **Model(s) Used:** Claude Opus 5.5, GPT Terra 5.1 Medium
 - **Prompts Used During Coding:**
 
-  - "for the book listing front end, access the lender id to put the lender's username where it says "Cal Poly Student"
-
-  also, for the front end for the search page and the profile page, when clicking on a listing, show the detailed listing view page, the same one when you're on the home page." - Claude Opus 5.5
-  - "remove this: Give another reader the chance to discover one of your books.
-
-  in the add a book section, line up the genre category buttons with the genres title. it's not lined up. same for the condition buttons.
-
-  also for the add book icon, move the button to line up with the other icons, and the plus icon in the middle of hte black circle is not centered" - Claude Opus 5.5
-
-## 10. Appendices
-
-[Add supporting materials here.]
+  - “for the book listing front end, access the lender id to put the lender's username where it says ‘Cal Poly Student’ also, for the front end for the search page and the profile page, when clicking on a listing, show the detailed listing view page, the same one when you're on the home page.” (Claude Opus 5.5)
+  - “Give another reader the chance to discover one of your books. in the add a book section, line up the genre category buttons with the genres title. it's not lined up. same for the condition buttons. also for the add book icon, move the button to line up with the other icons, and the plus icon in the middle of hte black circle is not centered” (Claude Opus 5.5)
+  - "Given the current frontend formatting and style, create dummy page(s) that fulfill the following criteria: On the FE, handle the token received in the response by storing it on the client-side. Implement token passing from FE to BE in HTTP calls to endpoints that require authentication."(GPT-5.6 Sol Medium)
+  - "Hard-coded data is present in /packages/frontend/src/data. How should I change my current database schema to match the requirements of this data?" (GPT-5.6 Sol Medium)
+  - "How would I go about implementing signuplogin-service.js which implements login and signup functionality within the LoginScreen.js and SignupScreen.js pages?" (GPT-5.6 Sol Medium)
+  - "users-controller.ts contains the following IDE errors: [copied and pasted errors into the prompt]. Determine the cause and implement the fixes necessary to resolve them." (GPT-5.6 Sol Medium)
+  - "Following the format of books-controllers.ts, users-controllers.ts, books-routes.js, user-routes.js, refactor backend.js separating genres, listings, loans, and reviews into respective controllers and routes." (GPT-5.6 Sol Medium)
+  - "Create a Cypress end-to-end test for the following user story (for two users): \
+  User 1: As a user, I want to be able to log in. I want to be able to request an available book to loan & see the pending loan request in my outgoing loans page. I want to see it become an active loan in my outgoing loans page. Once the lender marks it as returns, I want to see the closed loan on the outgoing loans page. \
+  User 2: As a user, I want to be able to log in. I want to be able to see pending loan requests in my incoming loans page. If there is a request, I want accept the loan request & see it as an active incoming loan, and then mark the loan request as returned & see it as a closed loan in my incoming loans page."
