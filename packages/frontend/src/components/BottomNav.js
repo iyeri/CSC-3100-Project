@@ -26,6 +26,7 @@ export function BottomNav({ activeTab, onNavigate }) {
           const active = activeTab === item.label;
           return (
             <Pressable
+              testID={`nav-${item.label.toLowerCase()}`}
               accessibilityLabel={item.label}
               accessibilityRole="button"
               key={item.label}

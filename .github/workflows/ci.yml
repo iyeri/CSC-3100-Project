@@ -29,3 +29,54 @@ jobs:
 
       - name: Run validation checks
         run: npm run check
+
+  e2e:
+    name: Cypress end-to-end
+    runs-on: ubuntu-latest
+
+    # The existing workflow also runs for pull requests. Restrict E2E to
+    # pushes to main because fork PRs cannot access repository secrets.
+    if: github.event_name == 'push'
+
+    concurrency:
+      group: cypress-e2e
+      cancel-in-progress: false
+
+    env:
+      # Backend configuration
+      SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.E2E_SUPABASE_SECRET_KEY }}
+
+      # The locally served frontend should call the local backend.
+      EXPO_PUBLIC_API_URL: http://localhost:8000
+
+      # Cypress removes the CYPRESS_ prefix. The remaining names must match
+      # the keys requested by cy.env() in the test.
+      CYPRESS_user1Email: ${{ secrets.E2E_USER1_EMAIL }}
+      CYPRESS_user1Password: ${{ secrets.E2E_USER1_PASSWORD }}
+      CYPRESS_user2Email: ${{ secrets.E2E_USER2_EMAIL }}
+      CYPRESS_user2Password: ${{ secrets.E2E_USER2_PASSWORD }}
+      CYPRESS_bookTitle: ${{ secrets.E2E_BOOK_TITLE }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Cypress
+        uses: cypress-io/github-action@v7
+        with:
+          install: false
+          start: npm --workspace backend run dev, npm --workspace frontend run web
+          wait-on: http://localhost:8000, http://localhost:8081
+          wait-on-timeout: 120

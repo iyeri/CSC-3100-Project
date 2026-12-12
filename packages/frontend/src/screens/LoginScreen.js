@@ -74,6 +74,7 @@ export default function LoginScreen({ onAuthed, onSwitchToSignup }) {
               Email
             </Text>
             <TextInput
+              testID="login-email"
               value={email}
               onChangeText={(value) => {
                 setEmail(value);
@@ -93,6 +94,7 @@ export default function LoginScreen({ onAuthed, onSwitchToSignup }) {
               Password
             </Text>
             <TextInput
+              testID="login-password"
               value={password}
               onChangeText={(value) => {
                 setPassword(value);
@@ -124,6 +126,7 @@ export default function LoginScreen({ onAuthed, onSwitchToSignup }) {
           )}
 
           <Pressable
+            testID="login-submit"
             className="bg-dark-green rounded-lg py-16 items-center active:opacity-85"
             onPress={handleLogin}
             disabled={isSubmitting}

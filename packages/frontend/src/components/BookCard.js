@@ -6,6 +6,7 @@ export function BookCard({ book, width, onPress, onToggleCurrentRead }) {
 
   return (
     <Pressable
+      testID={`listing-card-${book.id}`}
       accessibilityHint={`View ${book.title} by ${book.author}`}
       accessibilityRole="button"
       onPress={onPress}
