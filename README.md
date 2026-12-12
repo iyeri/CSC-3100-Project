@@ -13,18 +13,7 @@ convenient, and trusted network.
 - Figma: [https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1](https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1)
 
 ## Architecture
-This repository is an npm workspace containing two application packages:
-
-- `packages/frontend`: an Expo and React Native application that supports web,
-  iOS, and Android.
-- `packages/backend`: an Express API that handles authentication and application
-  requests through Supabase.
-
-The frontend calls the Express API, and the Express API communicates with
-Supabase Auth and the Supabase database. Backend endpoint documentation is
-available in `packages/backend/API_guide.md`.
-
-See [DATABASESCHEMA.md](CSC-3100-Project/DATABASESCHEMA.md) (last updated 12/11/2026) for UML Class Diagram.
+See [docs](docs).
 
 ## OurLibrary features
 
