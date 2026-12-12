@@ -392,15 +392,14 @@ Frontend paths are relative to `packages/frontend/src/`; backend paths are relat
 - **Model(s) Used:** Claude Opus 5.5, GPT Terra 5.1 Medium
 - **Prompts Used During Coding:**
 
-   - "for the book listing front end, access the lender id to put the lender's username where it says "Cal Poly Student"
+  - "for the book listing front end, access the lender id to put the lender's username where it says "Cal Poly Student"
 
-   also, for the front end for the search page and the profile page, when clicking on a listing, show the detailed listing view page, the same one when you're on the home page." - Claude Opus 5.5
+  also, for the front end for the search page and the profile page, when clicking on a listing, show the detailed listing view page, the same one when you're on the home page." - Claude Opus 5.5
   - "remove this: Give another reader the chance to discover one of your books.
 
-   in the add a book section, line up the genre category buttons with the genres title. it's not lined up. same for the condition buttons.
+  in the add a book section, line up the genre category buttons with the genres title. it's not lined up. same for the condition buttons.
 
-   also for the add book icon, move the button to line up with the other icons, and the plus icon in the middle of hte black circle is not centered" - Claude Opus 5.5
-
+  also for the add book icon, move the button to line up with the other icons, and the plus icon in the middle of hte black circle is not centered" - Claude Opus 5.5
 
 ## 10. Appendices
 

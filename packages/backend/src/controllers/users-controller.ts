@@ -242,11 +242,7 @@ export const addUserPreferences = async (
 };
 
 export const deleteUserPreferences = async (
-  req: RequestWithDbClient<
-    UserParams,
-    unknown,
-    DeleteUserPreferencesQuery
-  >,
+  req: RequestWithDbClient<UserParams, unknown, DeleteUserPreferencesQuery>,
   res: Response,
 ) => {
   const genre = req.query.genre;
@@ -255,9 +251,9 @@ export const deleteUserPreferences = async (
     res.status(400).send("Bad requests. At least one 'genre' is required.");
     return;
   }
-  
+
   const genres = Array.isArray(genre) ? genre : [genre];
-  
+
   const data = await userService.deleteUserPreferences(
     req.db_client,
     req.params.uid,
