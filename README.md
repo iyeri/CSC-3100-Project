@@ -1,169 +1,220 @@
-# CSC-3100-Project
+# CSC-3100 Project
 
-## Test-Driven Development
+## Testing
 
-The feature that was implemented using test-driven development was the acquiring the credits from a user.
-Vitest was used during this development, thus vi test must be installed using
+### Testing tools and levels
 
-```bash
-npm install -D vitest
-```
+The project uses a different tool for each required testing level:
 
-To run the test individually the command
+| Testing level         | Tools                                                          | Purpose                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend unit tests    | Node.js built-in test runner (`node --test`) and `node:assert` | Tests individual validation, authentication, and loan-rule functions without starting Express or connecting to Supabase.                                                     |
+| Frontend system tests | Jest with `jest-expo`                                          | Exercises several real frontend modules together, including screens, services, the API client, and token storage. Network requests are handled by an in-memory fake backend. |
+| Frontend UI tests     | Jest, `jest-expo`, and React Native Testing Library            | Renders screens and tests user-visible behavior such as forms, navigation, listings, borrowing, loans, profiles, and credits.                                                |
+| End-to-end tests      | Cypress                                                        | Drives the real Expo web frontend in a browser through the real Express backend and Supabase.                                                                                |
 
-```bash
-npm run test:vitest
-```
+The system tests are in `packages/frontend/__tests__/system.test.js`, the UI
+tests are in `packages/frontend/__tests__/ui.test.js`, and the end-to-end test
+is in `cypress/e2e/two-user-loan-lifecycle.cy.js`.
 
-To run test with other backend tests use command
+### Installing dependencies and running tests
 
-```bash
-npm test
-```
-
-Future tests for this feature will be a ui test with the user accessing their credit and past credit transacitons
-
-Workflow for TDD
-Feature being Implemented: Token Credit System
-Frontend: Displays Credits
-Backend: Fetches the credit balance that is linked to the logged in user
-Initial Failing Test:
-import { expect, it, vi} from "vitest";
-import {getCredits} from "../services/credit-serivce";
-
-it('should return current user credits', async () => {
-const mockDB= {
-auth:{
-getUser: vi.fn().mockResolvedValue({
-data:{
-user:{id:'123'}
-},
-error:null
-})
-},
-from:vi.fn().mockReturnValue({
-select:vi.fn().mockReturnValue({
-eq:vi.fn().mockReturnValue({
-single:vi.fn().mockResolvedValue({
-data:{credits:0},
-error:null
-})
-})
-})
-})
-};
-const result = await getCredits(mockDB);
-expect (result).toBe(0);
-});
-
-Code to make Test pass:
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-export async function getCredits(supabase:SupabaseClient){
-const { data: {user}, error: authError}= await supabase.auth.getUser();
-
-    if(authError || !user){
-        throw new Error ("Not an authenticated user");
-    }
-    const { data, error} = await supabase
-    .from('user')
-    .select('credit_balance')
-    .eq('uid', user.id)
-    .single();
-
-
-    if (error||!data){
-        throw new Error ('Could not fetch credits');
-    }
-
-
-    return data.credit_balance;
-
-}
-
-Refactoring:
-After the initial code above was implemented the test file was then updated to fail for authenticated users, followed by the credit-services file to properly pass.
-
-## Backend unit tests
-
-Backend unit tests use Node.js's built-in test runner (`node --test`). They test request-validation rules and the `requireAuth` middleware in isolation.
-
-Install dependencies from the project root, then run the tests:
+Install all workspace dependencies from the repository root:
 
 ```bash
-npm install
-npm run test:node
+npm ci
 ```
 
-Can also test with Vi tests using
+Use `npm install` instead if the lockfile is intentionally being updated.
+
+Run the backend unit tests:
 
 ```bash
 npm test
 ```
 
-The request-validation and authentication middleware are the test-driven feature area: the tests define accepted and rejected user payloads and authenticated versus unauthenticated requests.
-
-No external service, environment variable, seed data, or test database is required for these unit tests. Current limitations: API routes and Supabase queries do not yet have automated integration tests; future backend tests should add isolated database and authorization-path coverage.
-
-## System tests
-
-Frontend system tests use Jest with the `jest-expo` preset. They are in `packages/frontend/__tests__/system.test.js` and check that several parts of the app work together to complete one feature: the screen, the frontend service, the API client, and token storage all run for real, and only the network is replaced by an in-memory fake backend (`packages/frontend/test-utils/fake-backend.js`).
-
-Install dependencies from the project root, then run the tests:
+Run the frontend system and UI tests:
 
 ```bash
-npm install
 npm --workspace frontend run test
 ```
 
-The tests cover two features:
-
-- **Creating a book posting:** the posting is saved and then appears in the homepage listings; if it can't be saved, the Add screen shows an error and nothing is listed; an unknown genre is rejected before anything is saved.
-- **Logging in and staying logged in:** logging in saves the token and the next session check sends it; a login response without a token is rejected and nothing is saved; logging out ends the session.
-
-These tests were written after the features they cover, so they were not developed with TDD; the team's TDD feature area is the backend validation and middleware above.
-
-No external service, environment variable, seed data, or test database is required: the tests don't connect to the real backend or Supabase, and each test creates its own sample genres, books, listings, and test user in the fake backend. Current limitations: because the backend is faked, these tests won't catch bugs in Express routes, Supabase queries, or database permissions; the root `npm test` (and so CI) doesn't run them yet; borrow requests aren't tested because the "Request to Borrow" button isn't connected to the backend. Future tests should run the real Express app against a separate Supabase test project and cover borrow requests once they're built.
-
-## UI tests
-
-Frontend UI tests use Jest with `jest-expo` and React Native Testing Library. They are in `packages/frontend/__tests__/ui.test.js`. They render real screens and check only what a user can see and do, such as text on screen, buttons, and search results, not component state.
-
-Install dependencies from the project root, then run the tests (the same command runs the system tests):
+Run formatting, linting, backend type checking, backend unit tests, and the
+frontend web export:
 
 ```bash
-npm install
-npm --workspace frontend run test
+npm run check
 ```
 
-The tests cover two user stories:
+#### Running Cypress locally
 
-- **"As a user, I want to click on a book posting and see a detailed book posting view":** tapping a posting on the home page shows its title, author, condition, posted date, and "Request to Borrow" button; the back button returns to the home page.
-- **"As a user, I want to search for an item and see results of books":** searching by title or author shows only matching books; a search with no matches shows "No Books Found"; clearing the search empties the search box and hides the results.
+The Cypress test requires the backend and frontend to be running. Configure
+`packages/backend/.env`, then start each application in a separate terminal:
 
-These tests were written after the screens they cover, so they were not developed with TDD.
+```bash
+npm --workspace backend run dev
+```
 
-No external service, environment variable, seed data, or test database is required: the tests use the same fake backend as the system tests and replace the native modules that don't run under Jest (`expo-secure-store`, `expo-font`, and `expo-splash-screen`). Current limitations: the tests render components in Jest rather than on a phone or simulator, so real navigation and layout aren't covered; the home page genre filter isn't tested because the backend no longer returns a genre with each listing; searching by genre isn't supported yet. Future tests should add end-to-end tests on a device with a tool such as Maestro or Detox.
+```bash
+npm --workspace frontend run web
+```
 
-## Cypress end-to-end test
+Copy the Cypress environment template from the repository root and replace its
+example values:
 
-The Cypress test in `cypress/e2e/two-user-loan-lifecycle.cy.js` drives the web
-app, Express API, and Supabase through a complete two-user loan. User 1 requests
-a book and observes the pending, active, and closed outgoing states. User 2
-observes the matching incoming states, accepts the request, and confirms the
-return.
+```bash
+cp cypress.env.example.json cypress.env.json
+```
 
-The test requires two existing test accounts. User 1 must have at least one
-credit, and User 2 must own an available listing whose title is unique in the
-test database. The two users must have complete profile rows. The test leaves a
-closed loan record behind and restores the listing to `available`.
+Then run Cypress:
 
-1. Copy `cypress.env.example.json` to `cypress.env.json` and replace every value
-   with the two test accounts and User 2's book title. The real file is ignored
-   by Git so credentials are not committed.
-2. Configure `packages/backend/.env`, then start the backend with
-   `npm --workspace backend run dev`.
-3. In another terminal, start the web app with
-   `npm --workspace frontend run web`.
-4. Run `npm run test:e2e`. Use `npm run test:e2e:open` for the interactive
-   Cypress runner.
+```bash
+npm run test:e2e
+```
+
+For the interactive Cypress runner, use:
+
+```bash
+npm run test:e2e:open
+```
+
+`cypress.env.json` is ignored by Git and must not be committed because it
+contains test-account credentials.
+
+### Test coverage by level
+
+#### Backend unit tests
+
+The backend unit tests cover request-body validation, the `requireAuth`
+middleware, and loan business rules. The loan-rule tests include valid and
+invalid requests, insufficient credits, duplicate open requests, permitted
+status transitions, cancellation and authorization rules, due dates, listing
+availability, and credit changes.
+
+These tests isolate the rules from Express and Supabase, making them fast and
+deterministic.
+
+#### Frontend system tests
+
+The system tests connect multiple frontend layers while replacing only the
+network with `packages/frontend/test-utils/fake-backend.js`. They verify:
+
+- Creating a book posting and retrieving it for the home page.
+- Displaying an error when a posting cannot be saved.
+- Rejecting incomplete posting data before anything is saved.
+- Logging in, storing the access token, restoring the session, and logging out.
+- Rejecting an incomplete login response without saving a token.
+
+#### Frontend UI tests
+
+The UI tests render the application and interact with it as a user would. They
+cover listing details, search, adding books, editing profiles, favorite books,
+loan requests, incoming and outgoing loan management, returns, and credit
+changes. Native modules that do not run under Jest are replaced during these
+tests.
+
+#### Cypress end-to-end test
+
+The Cypress test covers one complete two-user loan lifecycle:
+
+1. User 1 logs in, requests User 2's available book, and sees a pending
+   outgoing request.
+2. User 2 logs in, sees the pending incoming request, accepts it, and sees an
+   active incoming loan.
+3. User 1 sees the active outgoing loan.
+4. User 2 confirms that the book was returned and sees the closed incoming
+   loan.
+5. User 1 sees the closed outgoing loan.
+
+No network response is mocked in this test. Cypress observes the requests, but
+the application communicates with the real Express routes and Supabase data.
+
+### Test-driven development
+
+The token-credit and loan-rule feature was developed using TDD. Tests defined
+the rules before the implementation was completed:
+
+- New accounts start with five credits.
+- A borrower without enough credits cannot request or receive a loan.
+- Approving a loan removes one credit from the borrower.
+- Closing a returned loan restores that credit.
+- A loan cannot be approved or returned more than once, preventing duplicate
+  credit changes.
+
+The rules are implemented in `packages/backend/src/services/loan-rules.ts` and
+tested in `packages/backend/test/loan-rules.test.js`. Keeping these rules in a
+pure service allows the red-green-refactor cycle to run without a database.
+
+Request validation and authentication middleware also have isolated regression
+tests for accepted, rejected, authenticated, and unauthenticated requests.
+
+### External services, environment variables, and seed data
+
+The backend unit tests and frontend Jest tests require no external service,
+environment variables, seed data, or test database. They use pure functions,
+test doubles, and the in-memory fake backend.
+
+The Cypress test requires the following real services and data:
+
+- The Expo web frontend, normally running at `http://localhost:8081`.
+- The Express backend, normally running at `http://localhost:8000`.
+- A configured Supabase project.
+- Two existing, email-confirmed Supabase Auth accounts with corresponding
+  profile rows.
+- User 1 must have at least one credit.
+- User 2 must own an available listing whose title is unique in the test data.
+
+The backend reads these values from `packages/backend/.env`:
+
+```text
+SUPABASE_URL
+SUPABASE_PUBLISHABLE_KEY
+SUPABASE_SECRET_KEY
+```
+
+The local Cypress run reads these values from `cypress.env.json`:
+
+```text
+user1Email
+user1Password
+user2Email
+user2Password
+bookTitle
+```
+
+GitHub Actions stores the equivalent values as repository secrets and maps them
+to backend variables and `CYPRESS_*` variables in `.github/workflows/ci.yml`.
+The Cypress job runs after pushes to `main`; it is skipped for pull-request
+events so credentials are not exposed to untrusted PR code.
+
+### Known limitations and future tests
+
+The largest current limitation is that the Cypress test is linked to the main
+Supabase project instead of an isolated test project. The test changes real
+shared state: it creates a loan, changes the listing between available and lent,
+changes the borrower's credits, and leaves a closed loan record behind. Existing
+data, another developer, or concurrent CI runs can therefore interfere with the
+test. A failure partway through can also leave the main database in an
+unexpected state.
+
+The preferred improvement is a dedicated Supabase test project with repeatable
+seed and cleanup scripts. Each run should create or reset its two users, credit
+balances, book, listing, and loans so that the test is deterministic and cannot
+affect development or production data.
+
+Other known limitations and future work include:
+
+- Frontend system and UI tests use a fake backend, so they cannot detect broken
+  Express routes, Supabase queries, row-level security policies, or CORS
+  configuration.
+- Backend controllers and routes do not yet have isolated API integration tests
+  against a disposable database.
+- Cypress covers the web build only; native behavior on iOS and Android should
+  be tested with a device-oriented tool such as Maestro or Detox.
+- The main `npm test` command runs only backend unit tests. Frontend Jest tests
+  and Cypress must currently be invoked separately.
+- Additional end-to-end cases should cover invalid login, declined and
+  cancelled requests, insufficient credits, unavailable listings, and recovery
+  when a backend request fails.
+- Remaining `test.todo` cases in the frontend suite should be implemented as
+  their corresponding features are completed.
