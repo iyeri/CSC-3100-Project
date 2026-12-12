@@ -33,10 +33,6 @@ export default function LoginScreen({ onAuthed, onSwitchToSignup }) {
       setError("Enter your email and password.");
       return;
     }
-    /*if (!trimmed.endsWith("@calpoly.edu")) {
-      setError("Use your @calpoly.edu email to sign in.");
-      return;
-    }*/
 
     setError(null);
     setIsSubmitting(true);

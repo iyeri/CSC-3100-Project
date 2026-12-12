@@ -40,10 +40,6 @@ export default function SignupScreen({ onSwitchToLogin }) {
       setError("Fill out every field to continue.");
       return;
     }
-    /*if (!trimmedEmail.endsWith("@calpoly.edu")) {
-      setError("Use your @calpoly.edu email to create an account.");
-      return;
-    }*/
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
