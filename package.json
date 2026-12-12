@@ -9,6 +9,8 @@
     "lint": "npm --workspace backend run lint",
     "typecheck": "tsc --project packages/backend/tsconfig.json --noEmit",
     "test": "npm --workspace backend run test",
+    "test:e2e": "cypress run",
+    "test:e2e:open": "cypress open",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm --workspace frontend run export:web"
   },
   "author": "",
@@ -17,6 +19,7 @@
   ],
   "devDependencies": {
     "@types/react": "~19.2.4",
+    "cypress": "^16.5.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-native": "^5.0.0",

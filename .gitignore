@@ -1,5 +1,8 @@
 node_modules
 packages/frontend/dist/
+cypress.env.json
+cypress/screenshots/
+cypress/videos/
 
 # Local environment files and credentials. Commit templates only.
 .env

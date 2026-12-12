@@ -144,3 +144,26 @@ The tests cover two user stories:
 These tests were written after the screens they cover, so they were not developed with TDD.
 
 No external service, environment variable, seed data, or test database is required: the tests use the same fake backend as the system tests and replace the native modules that don't run under Jest (`expo-secure-store`, `expo-font`, and `expo-splash-screen`). Current limitations: the tests render components in Jest rather than on a phone or simulator, so real navigation and layout aren't covered; the home page genre filter isn't tested because the backend no longer returns a genre with each listing; searching by genre isn't supported yet. Future tests should add end-to-end tests on a device with a tool such as Maestro or Detox.
+
+## Cypress end-to-end test
+
+The Cypress test in `cypress/e2e/two-user-loan-lifecycle.cy.js` drives the web
+app, Express API, and Supabase through a complete two-user loan. User 1 requests
+a book and observes the pending, active, and closed outgoing states. User 2
+observes the matching incoming states, accepts the request, and confirms the
+return.
+
+The test requires two existing test accounts. User 1 must have at least one
+credit, and User 2 must own an available listing whose title is unique in the
+test database. The two users must have complete profile rows. The test leaves a
+closed loan record behind and restores the listing to `available`.
+
+1. Copy `cypress.env.example.json` to `cypress.env.json` and replace every value
+   with the two test accounts and User 2's book title. The real file is ignored
+   by Git so credentials are not committed.
+2. Configure `packages/backend/.env`, then start the backend with
+   `npm --workspace backend run dev`.
+3. In another terminal, start the web app with
+   `npm --workspace frontend run web`.
+4. Run `npm run test:e2e`. Use `npm run test:e2e:open` for the interactive
+   Cypress runner.

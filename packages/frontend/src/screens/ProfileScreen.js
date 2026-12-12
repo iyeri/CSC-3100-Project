@@ -315,6 +315,7 @@ export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
                     {isMenuOpen ? (
                       <View className="absolute right-0 top-42 z-50 w-[180px] rounded-14 border border-divider bg-white p-8 shadow-sm">
                         <Pressable
+                          testID="logout"
                           accessibilityRole="button"
                           accessibilityState={{ disabled: isLoggingOut }}
                           disabled={isLoggingOut}

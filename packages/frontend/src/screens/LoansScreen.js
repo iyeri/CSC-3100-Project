@@ -187,6 +187,7 @@ export default function LoansScreen({
         {/* Incoming / Outgoing tabs */}
         <View style={styles.tabContainer}>
           <Pressable
+            testID="loans-tab-outgoing"
             style={[
               styles.tab,
               selectedTab === "outgoing" && styles.selectedTab,
@@ -204,6 +205,7 @@ export default function LoansScreen({
           </Pressable>
 
           <Pressable
+            testID="loans-tab-incoming"
             style={[
               styles.tab,
               selectedTab === "incoming" && styles.selectedTab,
@@ -334,7 +336,10 @@ function LoanCard({
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   return (
-    <View style={styles.loanCard}>
+    <View
+      testID={`loan-card-${isOutgoing ? "outgoing" : "incoming"}-${loan.loan_id}`}
+      style={styles.loanCard}
+    >
       <View style={styles.bookCover}>
         <Text style={styles.bookInitial}>{title.charAt(0).toUpperCase()}</Text>
         {/* Red "!" on the borrower's card once the two weeks are up. */}
@@ -409,6 +414,10 @@ function EmptyMessage({ text }) {
 function ActionButton({ label, onPress, secondary }) {
   return (
     <Pressable
+      testID={`loan-action-${label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "")}`}
       accessibilityRole="button"
       style={[styles.actionButton, secondary && styles.secondaryButton]}
       onPress={onPress}
