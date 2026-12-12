@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, loanse2e]
+    branches: [main]
 
 permissions:
   contents: read
