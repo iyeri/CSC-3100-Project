@@ -21,17 +21,20 @@ export function BookCard({ book, width, onPress, onToggleCurrentRead }) {
           <View className="h-5 w-42" style={{ backgroundColor: book.accent }} />
           {onToggleCurrentRead ? (
             <Pressable
-              accessibilityLabel={`Currently reading ${book.title}`}
+              accessibilityLabel={`Favorite ${book.title}`}
               accessibilityRole="switch"
               accessibilityState={{ checked: isReading }}
               hitSlop={8}
               onPress={onToggleCurrentRead}
-              className={`rounded-12 border border-ink px-7 py-4 -mt-6 -mr-6 active:opacity-60 ${
-                isReading ? "bg-acid" : "bg-paper"
-              }`}
+              className="w-28 h-28 rounded-pill bg-white items-center justify-center -mt-6 -mr-6 active:opacity-60"
             >
-              <Text className="text-ink text-8 font-black tracking-[0.6px]">
-                {isReading ? "✓ READING" : "+ READING"}
+              {/* \uFE0E keeps iOS from drawing the heart as an emoji. */}
+              <Text
+                className={`text-16 leading-18 ${
+                  isReading ? "text-coral" : "text-text-muted"
+                }`}
+              >
+                {isReading ? "\u2665\uFE0E" : "\u2661\uFE0E"}
               </Text>
             </Pressable>
           ) : null}

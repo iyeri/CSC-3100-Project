@@ -192,6 +192,21 @@ describe("UI test 1: a user opens a book posting to see its details", () => {
     expect(screen.getByText("Like New")).toBeOnTheScreen();
   });
 
+  test("a profile with no postings displays zero books after a 404", async () => {
+    await renderSignedInApp({
+      books: BOOKS,
+      bookGenres: BOOK_GENRES,
+      listings: LISTINGS,
+    });
+    await goToTab("Profile");
+
+    expect(await screen.findByText("@sam")).toBeOnTheScreen();
+    expect(screen.getByText("0")).toBeOnTheScreen();
+    expect(screen.getByText("books")).toBeOnTheScreen();
+    expect(screen.queryByText("Listing not found.")).toBeNull();
+    expect(screen.queryByHintText("View Beloved by Toni Morrison")).toBeNull();
+  });
+
   test("the Loans tab opens the user's loans page", async () => {
     await renderSignedInApp();
     await goToTab("Loans");
@@ -471,23 +486,21 @@ describe("UI test 4: a user can edit their profile and change their current read
     ]);
   });
 
-  test("users can add one of their postings as a current read, and remove it", async () => {
-    expect(screen.queryByText("NOW READING")).toBeNull();
+  test("users can add one of their postings as a favorite book, and remove it", async () => {
+    expect(screen.queryByText("\u2665\uFE0E FAVORITE")).toBeNull();
 
-    await fireEvent.press(
-      await screen.findByLabelText("Currently reading Beloved"),
-    );
+    await fireEvent.press(await screen.findByLabelText("Favorite Beloved"));
 
-    expect(await screen.findByText("NOW READING")).toBeOnTheScreen();
+    expect(await screen.findByText("\u2665\uFE0E FAVORITE")).toBeOnTheScreen();
     expect(backend.db.reads).toEqual([
       { user_id: "user-1", book_id: "book-3" },
     ]);
 
     await fireEvent.press(
-      screen.getByLabelText("Remove Beloved from currently reading"),
+      screen.getByLabelText("Remove Beloved from favorite books"),
     );
 
-    expect(screen.queryByText("NOW READING")).toBeNull();
+    expect(screen.queryByText("\u2665\uFE0E FAVORITE")).toBeNull();
     expect(backend.db.reads).toEqual([]);
   });
 
@@ -709,7 +722,7 @@ describe("UI test 5: a user can view a detailed book view and can request to bor
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText("Edit profile")).toBeNull();
     expect(screen.queryByLabelText("Profile menu")).toBeNull();
-    expect(screen.queryByLabelText("Currently reading The Hobbit")).toBeNull();
+    expect(screen.queryByLabelText("Favorite The Hobbit")).toBeNull();
 
     // Back returns to the posting.
     await fireEvent.press(screen.getByLabelText("Go back"));

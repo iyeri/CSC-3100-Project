@@ -22,9 +22,15 @@ export async function getBooks(userId) {
     throw new Error("User ID is required to fetch books.");
   }
 
-  return apiRequest(`/listings?lender=${encodeURIComponent(userId)}`, {
-    method: "GET",
-  });
+  try {
+    return await apiRequest(`/listings?lender=${encodeURIComponent(userId)}`, {
+      method: "GET",
+    });
+  } catch (error) {
+    // The listings endpoint uses 404 to represent an empty result set.
+    if (error instanceof ApiError && error.status === 404) return [];
+    throw error;
+  }
 }
 
 export async function getReviews(userId) {
@@ -43,7 +49,7 @@ export function updateProfile(userId, updates) {
   }
 
   return apiRequest(`/users/${encodeURIComponent(userId)}`, {
-    method: "PATCH",
+    method: "PUT",
     body: JSON.stringify(updates),
   });
 }
@@ -60,7 +66,7 @@ export function getProfilePreferences(userId) {
 
 export function addProfilePreferences(userId, genreIds) {
   return apiRequest(`/users/${encodeURIComponent(userId)}/preferences`, {
-    method: "PUT",
+    method: "POST",
     body: JSON.stringify({ genres: genreIds }),
   });
 }
