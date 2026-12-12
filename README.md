@@ -1,17 +1,18 @@
 # CSC-3100 Project
 
+## OurLibrary
+This is a book loaning app where students can add, loan, and borrow books. The structure is as follows: a home page to scroll through the books that have been posted which can be filtered through the filters at the top. A browse page that can use to find books through title, author, or genre. An add books page where users can add a book of their own with fields such as title, author, genre, and condition. This then links this book to the users profile as well as adds it to the database a whole. The user can also request books by clicking on the book card and requesting to loan the book. Loan handling can be done through the loan screen. This is where users can see their incoming and outgoing loans, whether they are active, closed, or declined, and if they want to accept, decline, or delete a request. And finally the user profile page is where the users bio, books, and favorite book reside. This can be changed through the edit profile section and the user can log out through the three dots on the top right corner. And lastly their is a credit system in place so that the users will be inclined to return their books. When a loan request is approved 1 credit is removed from the borrowers account, and once the lender approved the fact that the book has been returned this credit is then added back to the borrowers account. 
+
 For Cal Poly students who want to read books but struggle with affordable
 access, OurLibrary is a mobile app that helps students borrow and lend books
 within the campus community. Unlike a public library or Facebook Marketplace,
 OurLibrary is designed specifically for Cal Poly students as a free,
 convenient, and trusted network.
 
-## UI prototype
-
-- [OurLibrary Figma prototype](https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1)
+## UI Prototype
+- Figma: [https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1](https://www.figma.com/design/Hsz9FnFurqVTaGITO54WyY/3100-SE-Project?node-id=0-1&t=IUvD2pIvLWSkFA6f-1)
 
 ## Architecture
-
 This repository is an npm workspace containing two application packages:
 
 - `packages/frontend`: an Expo and React Native application that supports web,
@@ -22,6 +23,8 @@ This repository is an npm workspace containing two application packages:
 The frontend calls the Express API, and the Express API communicates with
 Supabase Auth and the Supabase database. Backend endpoint documentation is
 available in `packages/backend/API_guide.md`.
+
+See [DATABASESCHEMA.md](CSC-3100-Project/DATABASESCHEMA.md) (last updated 12/11/2026) for UML Class Diagram.
 
 ## OurLibrary features
 
@@ -90,14 +93,9 @@ npm --workspace frontend run web
 For a clean installation matching `package-lock.json`, run:
 
 ```bash
-npm ci
-```
-
-Run the backend unit tests:
-
-```bash
-npm test
-```
+npm install
+npm run test
+``
 
 Run the frontend Jest tests:
 
