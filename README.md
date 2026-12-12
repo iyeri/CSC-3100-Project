@@ -8,7 +8,7 @@
 
 # Architecture
 
-See [docs](CSC-3100-Project/docs)
+See [docs](docs)
 
 ## OurLibrary
 
