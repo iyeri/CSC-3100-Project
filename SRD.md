@@ -52,6 +52,7 @@ CREATED FROM SRD DOC
    - [1.1 Project Purpose](#11-project-purpose)
    - [1.2 Intended Audience](#12-intended-audience)
    - [1.3 Project Scope](#13-project-scope)
+   - [1.4 Product Vision](#14-project-vision)
 2. [User Stories](#2-user-stories)
 3. [Functional Requirements](#3-functional-requirements)
 4. [Non-Functional Requirements](#4-non-functional-requirements)
