@@ -14,7 +14,6 @@ import { BookCard } from "../components/BookCard";
 import { BottomNav } from "../components/BottomNav";
 import { CurrentReadCard } from "../components/CurrentReadCard";
 import { EditProfilePanel } from "../components/EditProfilePanel";
-//import { books as initialBooks, profile, reviews } from "../data/profile";
 import { getGenres } from "../services/add-client";
 import {
   addCurrentRead,
@@ -432,17 +431,6 @@ export function ProfileScreen({ userId, onLogout, onOpenListing, onBack }) {
                 selectedGenreIds={draftGenreIds}
               />
             ) : null}
-
-            {/* <View className="flex-row items-center bg-acid mt-18 px-14 py-13">
-              <View className="w-34 h-34 rounded-17 bg-ink items-center justify-center">
-                <Text className="text-acid text-18 font-black">↺</Text>
-              </View>
-              <View className="flex-1 ml-11">
-                <Text className="text-ink text-10 font-black tracking-[0.9px]">COMMUNITY READER</Text>
-                <Text className="text-ink text-12 mt-2">12 successful local handoffs</Text>
-              </View>
-              <Text className="text-ink text-26 font-normal">›</Text>
-            </View> */}
 
             <View className="mt-26">
               <View className="flex-row items-center justify-between mb-12">
